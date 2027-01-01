@@ -1,9 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public fields: Record<string, string> = {}) {
     super(message);
   }
+}
+
+/** What the server says is wrong: one sentence, or a list with one entry for each wrong field. */
+function readDetail(detail: unknown): { message: string; fields: Record<string, string> } {
+  if (typeof detail === "string") return { message: detail, fields: {} };
+  const fields: Record<string, string> = {};
+  for (const entry of Array.isArray(detail) ? detail : []) {
+    const name = entry?.loc?.at?.(-1);
+    if (typeof name !== "string" || typeof entry.msg !== "string") continue;
+    // The pattern itself means nothing to a reader.
+    fields[name] = entry.type === "string_pattern_mismatch" ? "This doesn't look right." : `${entry.msg.replace(/^Value error, /, "").replace(/^String/, "This").replace(/\.$/, "")}.`;
+  }
+  const message = Object.entries(fields).map(([name, text]) => `${name.charAt(0).toUpperCase()}${name.slice(1)}: ${text}`).join(" ");
+  return { message: message || "Please check what you typed.", fields };
 }
 
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -14,8 +28,8 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
   });
   const answer = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = typeof answer?.detail === "string" ? answer.detail : "Please check what you typed.";
-    throw new ApiError(response.status, response.status >= 500 ? "The server had a problem. Try again." : detail);
+    const { message, fields } = readDetail(answer?.detail);
+    throw new ApiError(response.status, response.status >= 500 ? "The server had a problem. Try again." : message, fields);
   }
   return answer as T;
 }

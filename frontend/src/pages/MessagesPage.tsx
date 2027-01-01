@@ -17,11 +17,11 @@ export function MessagesPage() {
           {data.map((message) => (
             <li key={message.message_id} className="grid gap-x-6 gap-y-2 px-4 py-4 md:grid-cols-2">
               <div>
-                <p className="text-sm text-soft">{time(message.at)}, {message.customer_name}, through {message.bank}. Read as: {words(message.intent)}</p>
+                <p className="mb-0.5 text-sm text-soft"><span className="tabular-nums">{time(message.at)}</span> <span className="ml-1 font-medium text-ink">{message.customer_name}</span>, through {message.bank}. Read as: <span className="font-medium text-ink">{words(message.intent)}</span></p>
                 <p>{message.text}</p>
               </div>
-              <div>
-                {message.reply && <><p className="text-sm text-soft">Our answer</p><p>{message.reply}</p></>}
+              <div className="empty:hidden">
+                {message.reply && <><p className="mb-0.5 text-sm font-medium">Our answer</p><p>{message.reply}</p></>}
                 {message.case_id && <Link className="link" to={`/cases/${message.case_id}`}>Open its case</Link>}
               </div>
             </li>

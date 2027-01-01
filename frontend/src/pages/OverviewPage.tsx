@@ -48,7 +48,7 @@ function Banks() {
                 </span>
               </div>
               {bank.officers.map((officer) => (
-                <div key={officer.id} className="mt-1 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft">
+                <div key={officer.id} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft">
                   <span>{officer.name}, {officer.email}{officer.status === "SUSPENDED" && " (suspended)"}</span>
                   {officer.status !== "APPROVED" && <button className="button button-main ml-auto" disabled={busy} onClick={() => change(`/admin/officers/${officer.id}`, "APPROVED")}>Approve</button>}
                 </div>

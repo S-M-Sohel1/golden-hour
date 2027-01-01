@@ -3,6 +3,7 @@ import { api, useAction } from "../api";
 import { taka, words } from "../format";
 import { AccountName } from "../pages/CasePage";
 import type { CaseDetails, Suspect } from "../types";
+import { Reasons } from "./Reasons";
 import { Status } from "./Status";
 
 const VERDICTS = { FREEZE: ["bad", "Part of the theft"], LEAVE: ["good", "Left alone"], UNSURE: ["warn", "Not sure"] } as const;
@@ -18,9 +19,9 @@ export function Decisions({ item, canCorrect, onCorrected }: Props) {
           const correction = item.corrections.find((c) => c.account_id === suspect.account);
           return (
             <li key={index} className="px-4 py-3">
-              <p className="flex flex-wrap items-baseline justify-between gap-x-4"><AccountName name={suspect.account} /><Status tone={VERDICTS[suspect.verdict][0]}>{VERDICTS[suspect.verdict][1]}</Status></p>
+              <p className="flex flex-wrap items-baseline justify-between gap-x-4"><span className="font-medium"><AccountName name={suspect.account} /></span><Status tone={VERDICTS[suspect.verdict][0]}>{VERDICTS[suspect.verdict][1]}</Status></p>
               <p className="text-sm text-soft">{taka(suspect.amount)}, score {suspect.score}{suspect.judged && ", weighed by the LLM"}</p>
-              <p className="text-sm text-soft first-letter:uppercase">{suspect.reason}</p>
+              <Reasons text={suspect.reason} />
               {correction && <p className="mt-1 text-sm text-warn-ink">An officer corrected this to “{words(correction.should_be)}”: {correction.reason}</p>}
               {canCorrect && suspect.mine && !correction && <CorrectionForm caseId={item.id} suspect={suspect} onDone={onCorrected} />}
             </li>

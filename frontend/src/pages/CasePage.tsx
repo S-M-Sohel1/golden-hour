@@ -93,13 +93,13 @@ function Words({ item }: { item: CaseDetails }) {
       <div className="space-y-4 p-4">
         {item.messages.map((message) => (
           <div key={message.id}>
-            <p className="text-sm text-soft">{message.customer}, through {message.bank} at {time(message.at)}{message.files > 0 && `, ${message.files} file${message.files > 1 ? "s" : ""}`}</p>
+            <p className="text-sm text-soft"><span className="font-medium text-ink">{message.customer}</span>, through {message.bank} at {time(message.at)}{message.files > 0 && `, ${message.files} file${message.files > 1 ? "s" : ""}`}</p>
             <p className="whitespace-pre-line">{message.text}</p>
           </div>
         ))}
         {item.message_to_caller && (
           <div className="border-t border-line pt-4">
-            <p className="text-sm text-soft">Our final message to the customer</p>
+            <p className="text-sm font-medium">Our final message to the customer</p>
             <p className="whitespace-pre-line">{item.message_to_caller}</p>
           </div>
         )}

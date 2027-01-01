@@ -6,6 +6,7 @@
   --color-page: #eef2f0;
   --color-panel: #ffffff;
   --color-line: #d5deda;
+  --color-edge: #80948c;
   --color-ink: #10251f;
   --color-soft: #52665f;
   --color-brand: #0d5c4b;
@@ -29,6 +30,10 @@ body {
   outline-offset: 2px;
 }
 
+.field[aria-invalid="true"]:focus-visible {
+  outline-color: var(--color-bad);
+}
+
 @layer components {
   .panel { @apply rounded-lg border border-line bg-panel; }
   .panel-title { @apply border-b border-line px-4 py-3 text-base font-semibold; }
@@ -36,7 +41,9 @@ body {
   .button-main { @apply border-brand bg-brand text-white hover:bg-ink hover:text-white; }
   .link { @apply cursor-pointer text-brand underline underline-offset-2 hover:text-ink pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center; }
   /* Phones zoom in on a field with text smaller than 16 px. */
-  .field { @apply w-full rounded-md border border-line bg-panel px-3 py-2 pointer-coarse:min-h-11 pointer-coarse:text-base; }
+  .field { @apply w-full rounded-md border border-edge bg-panel px-3 py-2 pointer-coarse:min-h-11 pointer-coarse:text-base; }
+  .field[aria-invalid="true"] { @apply border-bad ring-1 ring-bad; }
+  .alert { @apply mb-3 rounded-md border border-bad bg-bad/5 px-3 py-2 text-bad-ink; }
   .table-head { @apply border-b border-line text-left text-sm text-soft; }
   .table-head th { @apply px-4 py-2 font-medium; }
   .cell { @apply px-4 py-3 align-top; }

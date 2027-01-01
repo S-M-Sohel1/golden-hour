@@ -27,7 +27,7 @@ export function CasesPage({ user }: { user: User }) {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{user.bank ? `Cases that involve ${user.bank}` : "Cases at every bank"}</h1>
-          <p className="text-soft">{taka(sum("stolen"))} reported stolen, {taka(sum("secured"))} frozen, {taka(sum("cashed_out"))} taken out</p>
+          <p className="text-soft"><Sum amount={sum("stolen")} /> reported stolen, <Sum amount={sum("secured")} /> frozen, <Sum amount={sum("cashed_out")} /> taken out</p>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter cases">
           {Object.keys(FILTERS).map((name) => (
@@ -45,10 +45,12 @@ export function CasesPage({ user }: { user: User }) {
   );
 }
 
+const Sum = ({ amount }: { amount: number }) => <strong className="font-semibold whitespace-nowrap text-ink">{taka(amount)}</strong>;
+
 function CaseRow({ item, showCost }: { item: CaseOverview; showCost: boolean }) {
   return (
     <li>
-      <Link to={`/cases/${item.id}`} className="grid gap-x-6 gap-y-3 px-4 py-4 transition-colors hover:bg-page md:grid-cols-[1fr_22rem_10rem]">
+      <Link to={`/cases/${item.id}`} className="grid gap-x-6 gap-y-3 px-4 py-4 transition-colors hover:bg-page/60 md:grid-cols-[1fr_22rem_10rem]">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-x-3">
             <span className="font-semibold">{item.kind === "THEFT" ? "Theft" : "Release request"} {item.city_case_id}</span>
@@ -57,7 +59,7 @@ function CaseRow({ item, showCost }: { item: CaseOverview; showCost: boolean }) 
           <p className="mt-0.5 line-clamp-2">{item.summary}</p>
           {item.unsure.length > 0 && <p className="mt-1 text-sm text-warn-ink">Not sure: {item.unsure.join(" ")}</p>}
         </div>
-        <div>
+        <div className="empty:hidden md:empty:block">
           {item.stolen > 0 && <p className="mb-1.5 font-medium">{taka(item.stolen)}</p>}
           <MoneyBar item={item} />
         </div>

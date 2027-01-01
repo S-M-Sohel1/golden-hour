@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useLive } from "../api";
 import { Waiting } from "../components/Notice";
 import { useRunPath } from "../components/Shell";
+import { MARKS } from "../components/Timeline";
 import { time } from "../format";
 import { BANKS, type Activity } from "../types";
 
@@ -31,14 +32,14 @@ export function ActivityPage() {
       {data && data.length > 0 && (
         <ul className="panel divide-y divide-line">
           {data.map((step) => (
-            <li key={step.id} className="grid grid-cols-[3rem_1fr] gap-x-3 px-4 py-3 md:grid-cols-[3rem_1fr_11rem_5.5rem] md:gap-x-6">
+            <li key={step.id} className="grid grid-cols-[3rem_1fr] gap-x-3 px-4 py-2.5 md:grid-cols-[3rem_1fr_11rem_5.5rem] md:gap-x-6">
               <time className="text-soft tabular-nums">{time(step.at)}</time>
               <div className="min-w-0">
-                <p className="font-medium">{step.title}{step.failed && <span className="ml-2 text-sm text-bad-ink">× Problem</span>}</p>
-                <p className="line-clamp-2 text-soft first-letter:uppercase">{step.detail}</p>
+                <p className="font-medium"><span aria-hidden className={`mr-2 inline-block size-2.5 rounded-full ${step.failed ? "bg-bad" : (MARKS[step.kind] ?? "bg-rest")}`} />{step.title}{step.failed && <span className="ml-2 text-sm text-bad-ink">× Problem</span>}</p>
+                <p className="line-clamp-2 text-sm text-soft first-letter:uppercase">{step.detail}</p>
               </div>
               <div className="col-start-2 flex items-center justify-between gap-4 text-sm md:contents">
-                <span className="md:text-[15px]">{step.banks?.join(", ")}</span>
+                <span className="text-soft">{step.banks?.join(", ")}</span>
                 {step.case_id && <Link className="link shrink-0 self-start" to={`/cases/${step.case_id}`}>Open case</Link>}
               </div>
             </li>

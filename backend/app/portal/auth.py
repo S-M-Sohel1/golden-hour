@@ -1,4 +1,5 @@
 """Sign-up, sign-in, and who may use which pages. The server checks every request."""
+import asyncio
 import hashlib
 import hmac
 import secrets
@@ -8,17 +9,22 @@ from typing import Annotated
 
 import asyncpg
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.config import get_settings
+from app.portal.attempts import Attempts, address_of
 
 COOKIE = "golden_hour"
 SIGNED_IN_FOR = 12 * 3600
-MOST_FAILURES = 8
-FAILURES_COUNT_FOR = 300
+
+# Wrong passwords in five minutes: for one login from one address, for all logins from one address, and for one login from anywhere.
+# The last one is high, so that a stranger can't easily lock out an officer by typing wrong passwords.
+MOST_FOR_LOGIN_AND_ADDRESS, MOST_FOR_ADDRESS, MOST_FOR_LOGIN = 8, 30, 60
+MOST_SIGN_UPS = 10
 
 router = APIRouter(prefix="/api", tags=["auth"])
-_failures: dict[str, list[float]] = {}
+_failures = Attempts(300, "Too many tries. Wait five minutes.")
+_sign_ups = Attempts(3600, "Too many requests from here. Try again in an hour.")
 
 
 @dataclass(frozen=True)
@@ -35,6 +41,13 @@ class SignUp(BaseModel):
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=120)
     password: str = Field(min_length=8, max_length=200)
     bank: str
+
+    @field_validator("password")
+    @classmethod
+    def strong_enough(cls, password: str) -> str:
+        if not (any(c.isalpha() for c in password) and any(c.isdigit() for c in password)):
+            raise ValueError("Use at least one letter and one number.")
+        return password
 
 
 class SignIn(BaseModel):
@@ -54,6 +67,9 @@ def is_password(password: str, stored: str) -> bool:
 
 def _scrypt(password: str, salt: bytes) -> str:
     return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1).hex()
+
+
+NO_SUCH_LOGIN = hash_password(secrets.token_hex(16))
 
 
 def make_token(user_id: int, now: float) -> str:
@@ -117,7 +133,11 @@ Officer = Annotated[User, Depends(officer_only)]
 
 
 @router.post("/signup", status_code=201)
-async def sign_up(form: SignUp, pool: Pool) -> dict:
+async def sign_up(form: SignUp, pool: Pool, request: Request) -> dict:
+    limits = {address_of(request): MOST_SIGN_UPS}
+    _sign_ups.check(limits)
+    _sign_ups.add(limits)
+    hashed = await asyncio.to_thread(hash_password, form.password)
     async with pool.acquire() as connection, connection.transaction():
         bank = await connection.fetchrow("SELECT id, status FROM golden.banks WHERE id = $1", form.bank)
         if not bank:
@@ -125,7 +145,7 @@ async def sign_up(form: SignUp, pool: Pool) -> dict:
         created = await connection.fetchval(
             """INSERT INTO golden.users (email, name, password_hash, role, bank) VALUES (lower($1), $2, $3, 'OFFICER', $4)
                ON CONFLICT (email) DO NOTHING RETURNING id""",
-            form.email, form.name, hash_password(form.password), form.bank,
+            form.email, form.name, hashed, form.bank,
         )
         if created is None:
             raise HTTPException(409, "This email already has an account.")
@@ -137,17 +157,21 @@ async def sign_up(form: SignUp, pool: Pool) -> dict:
 @router.post("/login")
 async def sign_in(form: SignIn, pool: Pool, request: Request, response: Response) -> dict:
     email, now = form.email.lower(), time.time()
-    recent = [at for at in _failures.get(email, []) if now - at < FAILURES_COUNT_FOR]
-    if len(recent) >= MOST_FAILURES:
-        raise HTTPException(429, "Too many tries. Wait five minutes.")
+    address = address_of(request)
+    here = f"{email} {address}"
+    limits = {here: MOST_FOR_LOGIN_AND_ADDRESS, address: MOST_FOR_ADDRESS, email: MOST_FOR_LOGIN}
+    _failures.check(limits)
+    _failures.add(limits)  # Counted before the password is checked, so that many tries at once don't slip through.
     row = await pool.fetchrow(
         "SELECT u.*, b.status AS bank_status FROM golden.users u LEFT JOIN golden.banks b ON b.id = u.bank WHERE email = $1", email,
     )
-    if not row or not is_password(form.password, row["password_hash"]):
-        _failures[email] = [*recent, now]
+    # An unknown email takes as long as a known one, so the time doesn't show which logins exist.
+    right = await asyncio.to_thread(is_password, form.password, row["password_hash"] if row else NO_SUCH_LOGIN)
+    if not row or not right:
         raise HTTPException(401, "The email or password is wrong.")
+    _failures.take_back(limits)
+    _failures.forget(here)
     _check_access(row)
-    _failures.pop(email, None)
     https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
     response.set_cookie(COOKIE, make_token(row["id"], now), max_age=SIGNED_IN_FOR, httponly=True, samesite="lax", secure=https)
     return {"name": row["name"], "role": row["role"], "bank": row["bank"]}
