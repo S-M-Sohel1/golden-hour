@@ -3,14 +3,14 @@ import asyncio
 import httpx
 import pytest
 
-from app import city_client
-from app.city_client import CityClient, CityError, OutcomeUnknown
+from app import city
+from app.city import CityClient, CityError, OutcomeUnknown
 
 
 @pytest.fixture(autouse=True)
 def no_backoff(monkeypatch):
     real_sleep = asyncio.sleep
-    monkeypatch.setattr(city_client.asyncio, "sleep", lambda _: real_sleep(0))
+    monkeypatch.setattr(city.asyncio, "sleep", lambda _: real_sleep(0))
 
 
 def call(responses, action):
