@@ -13,13 +13,13 @@ function partsOf(item: CaseOverview) {
   ].filter((part) => part.amount > 0);
 }
 
-export function MoneyBar({ item, tall = false }: { item: CaseOverview; tall?: boolean }) {
+export function MoneyBar({ item }: { item: CaseOverview }) {
   const parts = partsOf(item);
   if (!item.stolen) return item.kind === "THEFT" && <span className="text-sm text-soft">No transfer found</span>;
   const label = parts.map((part) => `${part.name}: ${taka(part.amount)}`).join(", ");
   return (
     <div>
-      <div role="img" aria-label={label} className={`flex gap-0.5 ${tall ? "h-5" : "h-2"}`}>
+      <div role="img" aria-label={label} className="flex h-2 gap-0.5">
         {parts.map((part) => (
           <div key={part.name} title={`${part.name}: ${taka(part.amount)}`} style={{ flexGrow: part.amount, flexBasis: 0 }} className={`min-w-1 rounded ${part.color}`} />
         ))}

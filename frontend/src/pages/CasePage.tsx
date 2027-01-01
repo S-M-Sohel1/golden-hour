@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useLive } from "../api";
 import { Decisions } from "../components/Decisions";
-import { MoneyBar } from "../components/MoneyBar";
+import { Headline, openedAndClosed } from "../components/Headline";
 import { MoneyMap } from "../components/MoneyMap";
 import { Waiting } from "../components/Notice";
 import { FreezeList } from "../components/FreezeList";
@@ -19,19 +19,19 @@ export function CasePage({ user }: { user: User }) {
   return (
     <>
       <p className="mb-3"><Link className="link" to={`/cases?run=${item.run}`}>All cases in this run</Link></p>
-      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-1">
-        <h1 className="text-2xl font-semibold">{item.kind === "THEFT" ? "Theft" : "Release request"} {item.city_case_id}{item.stolen > 0 && `, ${taka(item.stolen)}`}</h1>
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="font-medium">{item.kind === "THEFT" ? "Theft" : "Release request"} {item.city_case_id}</span>
         <CaseStatus item={item} />
         {isUrgent(item) && <Status tone="bad">Urgent</Status>}
-        <span className="text-soft">Opened {time(item.opened_at)}{item.closed_at && `, closed ${time(item.closed_at)}`} · {date(item.opened_at)}</span>
+        <span className="text-sm text-soft">{openedAndClosed(item)} · {date(item.opened_at)}</span>
       </div>
+      <Headline item={item} />
       {error && <Waiting error={error} />}
       {item.unsure.length > 0 && <p className="panel mb-4 border-warn bg-warn/10 px-4 py-3"><strong className="font-semibold">Not sure:</strong> {item.unsure.join(" ")}</p>}
 
-      {item.kind === "THEFT" && (
+      {item.map.length > 0 && (
         <section className="panel mb-4">
           <h2 className="panel-title">Where the money is</h2>
-          <div className="px-4 pt-4"><MoneyBar item={item} tall /></div>
           <MoneyMap hops={item.map} />
         </section>
       )}
