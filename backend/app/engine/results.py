@@ -6,8 +6,8 @@ from app.engine.models import Action, Case, FreezeRecord, Statement
 from app.engine.services import RunServices
 
 # NB-C14 promises 30 minutes, but the bank ended such a freeze after 20. A renewal takes
-# about 6 minutes, so asking after 8 leaves room for a slow bank and one more try.
-RENEW_AFTER = timedelta(minutes=8)
+# about 6 minutes, so asking after 6 leaves room for a slow bank, one more try or a restart.
+RENEW_AFTER = timedelta(minutes=6)
 
 
 async def apply_result(services: RunServices, case: Case, action: Action) -> None:

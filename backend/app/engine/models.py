@@ -184,6 +184,20 @@ class Case:
     def with_purpose(self, prefix: str) -> list[Action]:
         return [a for p, a in self.actions.items() if p.startswith(prefix)]
 
+    def being_frozen(self, account: str) -> int:
+        """Taka in freeze requests that have no answer yet.
+
+        A renewal counts only after the freeze it renews has ended. Until then it would count the same money twice.
+        """
+        total = 0
+        for action in self.with_purpose("freeze:"):
+            if not action.open or action.request["account_id"] != account:
+                continue
+            renewed = self.state.freezes.get(action.purpose.split(":")[2]) if action.purpose.startswith("freeze:renew:") else None
+            if renewed is None or not renewed.holds_money:
+                total += action.request["amount"]
+        return total
+
     def doubt(self, text: str) -> None:
         if text not in self.unsure:
             self.unsure.append(text)

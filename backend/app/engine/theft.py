@@ -197,7 +197,7 @@ class TheftHandler:
         await self._s.desk.ensure(case, f"watch:{account}", {"type": "WATCH_ACCOUNT", "account_id": account, "minutes": WATCH_MINUTES})
         requests = case.with_purpose(f"freeze:{account}:")
         frozen = sum(f.amount for f in state.freezes.values() if f.account == account and f.holds_money)
-        asked = sum(a.request["amount"] for a in requests if a.open)
+        asked = case.being_frozen(account)
         need = sum(h.amount for h in held) - frozen - asked
         if record.available is not None:
             need = min(need, record.available - asked)
