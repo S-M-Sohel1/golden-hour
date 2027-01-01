@@ -41,3 +41,4 @@ About $0.0005 for a case, with one cheap model. The bank documents are read once
 | Splitting a large NEON freeze to avoid the police report | It gets around the rule. We hold the money with temporary freezes until the report comes |
 | A vector database | A bank has about 25 documents. The LLM picks by title, and a word search backs it up |
 | Redis or a separate queue | Postgres already keeps the events and actions safe. One more service is one more thing that can fail |
+| Many database connections | Our database takes 15. Each copy of the backend uses at most 5, so a redeploy, when two copies run for a moment, still fits |
