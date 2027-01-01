@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", "Noto Sans Bengali Variable", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+  --color-page: #eef2f0;
+  --color-panel: #ffffff;
+  --color-line: #d5deda;
+  --color-ink: #10251f;
+  --color-soft: #52665f;
+  --color-brand: #0d5c4b;
+  --color-sun: #f2a516;
+  /* States. They always come with an icon and a word. */
+  --color-good: #0aac23;
+  --color-good-ink: #006c10;
+  --color-warn: #fbb315;
+  --color-warn-ink: #7a5200;
+  --color-bad: #dc3c3d;
+  --color-bad-ink: #a91f22;
+  --color-rest: #b9c5c0;
+}
+
+body {
+  @apply bg-page font-sans text-[15px] leading-normal text-ink;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .panel { @apply rounded-lg border border-line bg-panel; }
+  .panel-title { @apply border-b border-line px-4 py-3 text-base font-semibold; }
+  .button { @apply inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-line bg-panel px-3 text-sm font-medium hover:border-brand hover:text-brand disabled:cursor-default disabled:opacity-50; }
+  .button-main { @apply border-brand bg-brand text-white hover:bg-ink hover:text-white; }
+  .field { @apply w-full rounded-md border border-line bg-panel px-3 py-2; }
+  .table-head { @apply border-b border-line text-left text-sm text-soft; }
+  .table-head th { @apply px-4 py-2 font-medium; }
+  .cell { @apply px-4 py-3 align-top; }
+}
+
+.document h1 { @apply mb-3 text-lg font-semibold; }
+.document h2, .document h3 { @apply mt-4 mb-1 font-semibold; }
+.document p, .document ul, .document ol, .document table { @apply mb-3; }
+.document ul { @apply list-disc pl-5; }
+.document ol { @apply list-decimal pl-5; }
+.document th, .document td { @apply border border-line px-2 py-1 text-left text-sm; }

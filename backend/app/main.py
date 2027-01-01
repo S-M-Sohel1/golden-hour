@@ -1,8 +1,10 @@
 """The web app: the event API now, and the portals beside it."""
 import hmac
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse
 
 from app.config import get_settings
 from app.db import connect
@@ -11,6 +13,8 @@ from app.library import Library
 from app.portal import admin, auth, bank
 from app.privacy import configure_logging
 from app.store import Store
+
+PAGES = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 
 @asynccontextmanager
@@ -46,3 +50,14 @@ async def receive_event(request: Request, authorization: str = Header(default=""
     if event["kind"] != "CONNECTION_CHECK":
         await request.app.state.engine.receive(event)
     return {"received": True}
+
+
+@app.get("/{path:path}", include_in_schema=False)
+async def page(path: str) -> FileResponse:
+    """The front end. Its own routes, such as /cases/3, all start from index.html."""
+    file = (PAGES / path).resolve()
+    if path.startswith("api/"):
+        raise HTTPException(404, "No such address.")
+    if file.is_file() and file.is_relative_to(PAGES):
+        return FileResponse(file)
+    return FileResponse(PAGES / "index.html", headers={"Cache-Control": "no-cache"})

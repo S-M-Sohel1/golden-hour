@@ -56,13 +56,10 @@ async def case_details(pool: asyncpg.Pool, library: Library, case_id: int, bank:
     cited = sorted({d for step in steps for d in step["documents"]})
     return {
         **_overview(row, bank),
-        "messages": [
-            {"id": m.id, "bank": m.bank, "at": m.at, "customer": view.customer_text(m.customer_name), "text": view.customer_text(m.text), "files": len(m.files)}
-            for m in state.messages
-        ],
+        "messages": [view.message(m) for m in state.messages],
         "steps": [view.step(dict(step)) for step in steps],
         "suspects": [
-            {**s.model_dump(exclude={"refs"}), "account": view.account(s.account), "reason": view.text(s.reason), "mine": s.bank == bank}
+            {**s.model_dump(exclude={"refs"}), "account": view.account(s.account), "reason": view.reason(s.account, s.reason), "mine": s.bank == bank}
             for s in state.suspects.values()
         ],
         "freezes": [{**f.model_dump(include={"freeze_id", "bank", "amount", "kind", "basis", "status"}), "account": view.account(f.account)} for f in state.freezes.values()],

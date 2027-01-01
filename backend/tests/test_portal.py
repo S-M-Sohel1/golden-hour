@@ -4,7 +4,7 @@ from datetime import datetime
 from app.domain.assessment import Verdict
 from app.engine.models import CallerMessage, CaseState, HopRecord, Reading, Stolen, Suspect
 from app.portal import auth
-from app.portal.views import PRIVATE, CaseView
+from app.portal.views import PRIVATE, REASONS, CaseView
 
 AT = datetime(2027, 1, 1, 23, 0)
 
@@ -30,6 +30,28 @@ def test_only_the_customers_bank_reads_what_they_wrote():
     assert CaseView(state(), "BCB").step(step)["detail"] == "help"
     hidden = CaseView(state(), "DOEL").step(step)
     assert hidden == {"kind": "MESSAGE", "title": "A customer wrote through BCB", "detail": PRIVATE, "evidence": ["an account at BCB"]}
+
+
+def test_reasons_are_shown_to_the_accounts_bank_only():
+    step = {"kind": "DECISION", "title": "Part of the theft: NB-3", "detail": "5,000 Tk, against 900 Tk in a usual month", "evidence": []}
+    assert CaseView(state(), "NEON").step(step)["detail"] == step["detail"]
+    assert CaseView(state(), "DOEL").step(step)["detail"] == REASONS
+
+
+def test_closing_report_hides_the_story_and_other_banks_records():
+    report = "Outcome: LOST.\nCaller's story (tricked): they gave a code\nNB-3 (NEON): freeze, score 5. 900 Tk in a usual month.\nDW-4 (DOEL): freeze, score 6. 700 Tk in a usual month."
+    step = {"kind": "CLOSE", "title": "Closed the case: lost", "detail": report, "evidence": []}
+    shown = CaseView(state(), "DOEL").step(step)["detail"]
+    assert shown == f"Outcome: LOST.\nNB-3 (NEON): freeze, score 5. {REASONS}\nDW-4 (DOEL): freeze, score 6. 700 Tk in a usual month."
+    assert CaseView(state(), "BCB").step(step)["detail"].startswith("Outcome: LOST.\nCaller's story")
+
+
+def test_a_bank_reads_its_own_customers_message():
+    helper = state()
+    helper.messages.append(helper.messages[0].model_copy(update={"id": "M2", "bank": "DOEL", "customer_name": "Tanvir Hasan", "text": "my mother"}))
+    first, second = (CaseView(helper, "DOEL").message(m) for m in helper.messages)
+    assert (first["customer"], first["text"]) == ("A customer", PRIVATE)
+    assert (second["customer"], second["text"]) == ("Tanvir Hasan", "my mother")
 
 
 def test_administrators_see_everything():

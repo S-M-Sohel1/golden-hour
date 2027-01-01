@@ -61,6 +61,7 @@ class Llm:
             "model": model,
             "max_tokens": max_tokens,
             "temperature": 0,
+            "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system + "\nAnswer with one JSON object and nothing else."},
                 {"role": "user", "content": [{"type": "text", "text": user}, *pictures] if pictures else user},
