@@ -52,6 +52,8 @@ cd frontend && npm ci && npm run dev
 
 Tests: `cd backend && python -m pytest tests`
 
+Hard messages: `cd backend && python -m evals.run messages 50000` measures the LLM's reading on our own 103 short, vague, misspelled, mixed and hostile messages in Bangla, Banglish and English. `answers` and `questions` measure the rest. The number is the most tokens it may use, and saved answers are not asked again.
+
 ## Stop and restart
 
 | Where | Stop | Start again |
@@ -68,6 +70,7 @@ backend/app/domain     the rules of the work, without any network or database: t
 backend/app/engine     running cases: events, actions, retries, what the LLM reads and writes
 backend/app/portal     sign-in, admin panel and bank portal API, and who may see what
 backend/app/data       the bank documents and the freeze rules made from them
+backend/evals          our own hard messages and questions, to measure the LLM
 backend/tools          prepares the bank documents before a run
 frontend/src           admin panel and bank portal
 ```

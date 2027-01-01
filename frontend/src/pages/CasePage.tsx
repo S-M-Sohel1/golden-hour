@@ -8,7 +8,7 @@ import { Waiting } from "../components/Notice";
 import { FreezeList } from "../components/FreezeList";
 import { CaseStatus, isUrgent, Status } from "../components/Status";
 import { Timeline } from "../components/Timeline";
-import { date, dollars, taka, time, words } from "../format";
+import { count, date, dollars, taka, time, words } from "../format";
 import type { CaseDetails, User } from "../types";
 
 export function CasePage({ user }: { user: User }) {
@@ -71,7 +71,7 @@ export function CasePage({ user }: { user: User }) {
             <h2 className="panel-title">LLM cost: {dollars(item.cost_usd)}</h2>
             <ul className="divide-y divide-line text-sm">
               {item.llm_calls.map((call) => (
-                <li key={call.purpose + call.model} className="flex justify-between gap-4 px-4 py-2"><span>{words(call.purpose)}, {call.calls}×</span><span className="text-soft">{call.tokens.toLocaleString("en-US")} tokens, {dollars(call.cost_usd)}</span></li>
+                <li key={call.purpose + call.model} className="flex justify-between gap-4 px-4 py-2"><span>{words(call.purpose)}, {call.calls}×</span><span className="text-soft">{count(call.tokens)} tokens, {dollars(call.cost_usd)}</span></li>
               ))}
             </ul>
           </section>

@@ -33,7 +33,6 @@ class Reading(BaseModel):
     gives_orders: bool = False
     police_report: bool = False
     summary: str = ""
-    search_words: list[str] = Field(default_factory=list)
 
 
 class CallerMessage(BaseModel):

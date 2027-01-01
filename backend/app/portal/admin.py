@@ -85,11 +85,12 @@ async def costs(admin: Admin, pool: Pool, run: int | None = None) -> dict:
     chosen = run or await latest_run(pool)
     total = await pool.fetchrow(
         """SELECT COALESCE(sum(cost_usd), 0)::float8 AS all_runs, COALESCE(sum(cost_usd) FILTER (WHERE run = $1), 0)::float8 AS this_run,
-                  count(*) FILTER (WHERE run = $1)::int AS calls, count(*) FILTER (WHERE run = $1 AND NOT ok)::int AS failed,
+                  COALESCE(sum(input_tokens + output_tokens), 0)::bigint AS all_tokens, COALESCE(sum(input_tokens + output_tokens) FILTER (WHERE run = $1), 0)::bigint AS tokens,
+                  count(*) FILTER (WHERE cost_usd IS NULL)::int AS unpriced, count(*) FILTER (WHERE run = $1)::int AS calls, count(*) FILTER (WHERE run = $1 AND NOT ok)::int AS failed,
                   COALESCE(avg(milliseconds) FILTER (WHERE run = $1), 0)::int AS average_ms FROM golden.llm_calls""", chosen,
     )
     purposes = await pool.fetch(
-        """SELECT purpose, model, count(*)::int AS calls, sum(cost_usd)::float8 AS cost_usd FROM golden.llm_calls WHERE run = $1
-           GROUP BY purpose, model ORDER BY cost_usd DESC""", chosen,
+        """SELECT purpose, model, count(*)::int AS calls, sum(input_tokens + output_tokens)::int AS tokens, sum(cost_usd)::float8 AS cost_usd
+           FROM golden.llm_calls WHERE run = $1 GROUP BY purpose, model ORDER BY tokens DESC""", chosen,
     )
     return {**dict(total), "by_purpose": [dict(p) for p in purposes]}

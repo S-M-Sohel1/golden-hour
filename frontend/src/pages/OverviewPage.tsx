@@ -3,7 +3,7 @@ import { api, useAction, useLive } from "../api";
 import { Waiting } from "../components/Notice";
 import { useRunPath } from "../components/Shell";
 import { Status } from "../components/Status";
-import { dollars, time, words } from "../format";
+import { count, dollars, time, words } from "../format";
 import type { Activity, Bank, CaseOverview, Costs } from "../types";
 
 const ACCESS = { APPROVED: ["good", "Approved"], PENDING: ["warn", "Waiting for approval"], SUSPENDED: ["bad", "Suspended"], NOT_JOINED: ["rest", "Not joined"] } as const;
@@ -71,19 +71,19 @@ function CostPanel() {
     <section className="panel">
       <h2 className="panel-title">LLM cost</h2>
       <dl className="grid grid-cols-3 gap-4 p-4">
-        <div><dt className="text-sm text-soft">This run</dt><dd className="text-xl font-semibold">{dollars(data.this_run)}</dd></div>
+        <div><dt className="text-sm text-soft">This run</dt><dd className="text-xl font-semibold">{dollars(data.this_run)}</dd><dd className="text-sm text-soft">{count(data.tokens)} tokens</dd></div>
         <div><dt className="text-sm text-soft">Average case</dt><dd className="text-xl font-semibold">{cases?.length ? dollars(inCases / cases.length) : "No cases"}</dd></div>
-        <div><dt className="text-sm text-soft">All runs</dt><dd className="text-xl font-semibold">{dollars(data.all_runs)}</dd></div>
+        <div><dt className="text-sm text-soft">All runs</dt><dd className="text-xl font-semibold">{dollars(data.all_runs)}</dd><dd className="text-sm text-soft">{count(data.all_tokens)} tokens</dd></div>
       </dl>
       <table className="w-full border-t border-line text-sm">
-        <thead className="table-head"><tr><th>Used for</th><th className="text-right">Calls</th><th className="text-right">Cost</th></tr></thead>
+        <thead className="table-head"><tr><th>Used for</th><th className="text-right">Calls</th><th className="text-right">Tokens</th><th className="text-right">Cost</th></tr></thead>
         <tbody className="divide-y divide-line">
           {data.by_purpose.map((row) => (
-            <tr key={row.purpose + row.model}><td className="px-4 py-2">{words(row.purpose)}</td><td className="px-4 py-2 text-right tabular-nums">{row.calls}</td><td className="px-4 py-2 text-right tabular-nums">{dollars(row.cost_usd)}</td></tr>
+            <tr key={row.purpose + row.model}><td className="px-4 py-2">{words(row.purpose)}</td><td className="px-4 py-2 text-right tabular-nums">{row.calls}</td><td className="px-4 py-2 text-right tabular-nums">{count(row.tokens)}</td><td className="px-4 py-2 text-right tabular-nums">{dollars(row.cost_usd)}</td></tr>
           ))}
         </tbody>
       </table>
-      <p className="border-t border-line px-4 py-3 text-sm text-soft">{data.calls} calls, {data.failed} failed, {(data.average_ms / 1000).toFixed(1)} s each on average. The Cases page shows the cost of each case.</p>
+      <p className="border-t border-line px-4 py-3 text-sm text-soft">{data.calls} calls, {data.failed} failed, {(data.average_ms / 1000).toFixed(1)} s each on average. The Cases page shows the cost of each case.{data.unpriced > 0 && ` The cost leaves out ${count(data.unpriced)} calls to models whose price we don't know.`}</p>
     </section>
   );
 }

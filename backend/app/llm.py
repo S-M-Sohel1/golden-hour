@@ -13,9 +13,8 @@ import httpx
 log = logging.getLogger(__name__)
 ATTEMPTS = 2
 TIMEOUT_SECONDS = 20
-# US dollars for a million tokens (input, output), from the provider's price list.
+# US dollars for a million tokens (input, output), from the provider's price list. A model that isn't here has an unknown cost, never a guessed one.
 PRICES = {"claude-haiku-5.5": (0.10, 0.50)}
-PRICE_IF_UNKNOWN = (1.00, 5.00)
 REST_SECONDS = 15  # When the provider is down, go on without it for a while instead of waiting each time.
 
 
@@ -29,7 +28,7 @@ class LlmUsage:
     model: str
     input_tokens: int
     output_tokens: int
-    cost_usd: float
+    cost_usd: float | None
     milliseconds: int
     ok: bool
 
@@ -57,6 +56,7 @@ class Llm:
         """Ask for one JSON object. Raises LlmFailed when none comes."""
         if time.monotonic() < self._resting_until:
             raise LlmFailed(f"{purpose}: the provider is down")
+        user += "\n\nAnswer with one JSON object and nothing else."  # At the end, because after long texts models forget it.
         pictures = [
             {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(image).decode()}}
             for image in images
@@ -66,7 +66,7 @@ class Llm:
             "max_tokens": max_tokens,
             "response_format": {"type": "json_object"},
             "messages": [
-                {"role": "system", "content": system + "\nAnswer with one JSON object and nothing else."},
+                {"role": "system", "content": system},
                 {"role": "user", "content": [{"type": "text", "text": user}, *pictures] if pictures else user},
             ],
         }
@@ -104,6 +104,6 @@ def parse_json(text: str) -> dict:
 
 def measure(purpose: str, model: str, usage: dict, started: float, ok: bool) -> LlmUsage:
     tokens_in, tokens_out = usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
-    price_in, price_out = PRICES.get(model, PRICE_IF_UNKNOWN)
-    cost = (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+    price = PRICES.get(model)
+    cost = (tokens_in * price[0] + tokens_out * price[1]) / 1_000_000 if price else None
     return LlmUsage(purpose, model, tokens_in, tokens_out, cost, round((time.monotonic() - started) * 1000), ok)

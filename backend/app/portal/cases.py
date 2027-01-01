@@ -48,7 +48,7 @@ async def case_details(pool: asyncpg.Pool, library: Library, case_id: int, bank:
     steps = await pool.fetch("SELECT id, at, kind, title, detail, documents, evidence, failed FROM golden.steps WHERE case_id = $1 ORDER BY id", case_id)
     calls = await pool.fetch(
         """SELECT purpose, model, count(*)::int AS calls, sum(input_tokens + output_tokens)::int AS tokens, sum(cost_usd)::float8 AS cost_usd
-           FROM golden.llm_calls WHERE case_id = $1 GROUP BY purpose, model ORDER BY cost_usd DESC""", case_id,
+           FROM golden.llm_calls WHERE case_id = $1 GROUP BY purpose, model ORDER BY tokens DESC""", case_id,
     )
     corrections = await pool.fetch("SELECT account_id, was, should_be, reason, created_at FROM golden.corrections WHERE case_id = $1 AND ($2::text IS NULL OR bank = $2)", case_id, bank)
     run_documents = await pool.fetch("SELECT document FROM golden.run_rules WHERE run = $1", row["run"])

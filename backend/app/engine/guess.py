@@ -8,8 +8,9 @@ import re
 from app.domain.assessment import Story
 from app.engine.models import Intent, Reading
 
+BANGLA_LETTER = re.compile(r"[\u0980-\u09ff]")
 BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
-STUCK = r"atke|atka |freez|frozen|unblock|release|tulte par\w* na|can'?t withdraw|আটক|ছেড়ে|ফ্রিজ|তুলতে পার"
+STUCK = r"atke|atka |freez|frozen|unblock|release|tulte par\w* na|can'?t (?:i )?(?:withdraw|use|take out|spend)|on hold|আটক|ছেড়ে|ফ্রিজ|তুলতে পার"
 STOLEN = r"churi|chole ge|taka ge[sc]|stolen|scam|fraud|hack|চুরি|প্রতারণ|চলে গে"
 BALANCE = r"balance|koto (?:taka )?a(?:ch|s)e|ব্যালেন্স|কত টাকা আছে"
 SOMEONE_ELSE = r"\b(?:wife|husband|mother|father|ammu\w*|abbu\w*)\b|স্ত্রী|স্বামী|আম্মু|আব্বু|মায়ের|বাবার"
@@ -27,10 +28,10 @@ AMOUNTS = ((r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|লাখ|লক্ষ)", 100_000), 
 def guess_reading(text: str, transfer_ref: str | None = None) -> Reading:
     words = text.lower()
     return Reading(
-        intent=_intent(words, transfer_ref), language="bn" if re.search(r"[\u0980-\u09ff]", text) else "banglish",
+        intent=_intent(words, transfer_ref), language="bn" if BANGLA_LETTER.search(text) else "banglish",
         about_self=not re.search(SOMEONE_ELSE, words), amount=guess_amount(words), payments=2 if re.search(TWICE, words) else None,
         story=next((story for story, pattern in STORIES if re.search(pattern, words)), Story.UNKNOWN),
-        regular_income=bool(re.search(REGULAR_INCOME, words)), summary="Read without the LLM: " + text[:150], search_words=words.split(),
+        regular_income=bool(re.search(REGULAR_INCOME, words)), summary="Read without the LLM: " + text[:150],
     )
 
 
@@ -42,6 +43,10 @@ def _intent(words: str, transfer_ref: str | None) -> Intent:
         if re.search(pattern, words):
             return intent
     return Intent.QUESTION
+
+
+def says_money_is_stuck(text: str) -> bool:
+    return bool(re.search(STUCK, text.lower()))
 
 
 def guess_amount(words: str) -> int | None:

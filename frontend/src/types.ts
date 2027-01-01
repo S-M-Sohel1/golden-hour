@@ -22,7 +22,7 @@ export interface CaseDetails extends CaseOverview {
   messages: { id: string; bank: string; at: string; customer: string; text: string; files: number }[];
   steps: Step[]; suspects: Suspect[]; freezes: Freeze[]; map: Hop[];
   documents: { id: string; title: string }[];
-  llm_calls: { purpose: string; model: string; calls: number; tokens: number; cost_usd: number }[];
+  llm_calls: { purpose: string; model: string; calls: number; tokens: number; cost_usd: number | null }[];
   linked: { case_id: number | null; shared_accounts: string[]; stolen: number | null }[];
   corrections: { account_id: string; was: string; should_be: string; reason: string }[];
   message_to_caller: string; report_to_bank: string;
@@ -32,6 +32,6 @@ export interface Officer { id: number; name: string; email: string; status: stri
 export interface Bank { id: string; name: string; status: "NOT_JOINED" | "PENDING" | "APPROVED" | "SUSPENDED"; officers: Officer[] }
 export interface Activity { id: number; case_id: number | null; at: string; kind: string; title: string; detail: string; failed: boolean; banks: string[] | null }
 export interface Message { message_id: string; bank: string; customer_name: string; text: string; at: string; intent: string; reply: string | null; case_id: number | null }
-export interface Costs { all_runs: number; this_run: number; calls: number; failed: number; average_ms: number; by_purpose: { purpose: string; model: string; calls: number; cost_usd: number }[] }
+export interface Costs { all_runs: number; this_run: number; all_tokens: number; tokens: number; unpriced: number; calls: number; failed: number; average_ms: number; by_purpose: { purpose: string; model: string; calls: number; tokens: number; cost_usd: number | null }[] }
 export interface BankDocument { id: string; issuer: string; title: string; effective: string; body: string; replaced: boolean }
 export interface Notice { id: number; title: string; body: string; updated_at: string }

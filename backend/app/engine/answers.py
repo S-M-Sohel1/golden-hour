@@ -1,12 +1,15 @@
 """Answers messages that need no case."""
-from datetime import date
+from datetime import datetime
 
 from app.city import CityError
 from app.domain.identify import unusual_payments
 from app.engine.models import CallerMessage, Intent
 from app.engine.services import RunServices
-from app.library import excerpt
+from app.engine.writer import Writer
+from app.library import Library
+from app.llm import Recorder
 
+FIRST_LOOK, SECOND_LOOK = 6, 24  # Passages. Whole documents cost several times more.
 REPORT_RECEIVED = [
     "We received the message and the bank will look into it.",
     "We can't share any details about this account, because only its owner may see them.",
@@ -75,18 +78,22 @@ class Answers:
             )
 
     async def _from_documents(self, message: CallerMessage) -> tuple[str, list[str]]:
-        now, reading = self._s.clock.now(), message.reading
-        found = await self._find_documents(message, now.date())
-        notices = [f"[NOTICE] Notice from the bank itself: {notice}" for notice in await self._s.store.notices(message.bank)]
-        reply, used = await self._s.writer.answer(
-            reading.language, message.text, f"{now:%A %d %B %Y, %H:%M}", notices + [excerpt(d) for d in found], self._s.journal.cost_of(message_id=message.id),
+        return await answer_question(
+            self._s.writer, self._s.library, message.bank, f"{message.text}\nIn English: {message.reading.summary}", message.reading.language,
+            self._s.clock.now(), await self._s.store.notices(message.bank), self._s.journal.cost_of(message_id=message.id),
         )
-        return reply, [d for d in used if d in self._s.library.documents or d == "NOTICE"]
 
-    async def _find_documents(self, message: CallerMessage, today: date) -> list[dict]:
-        """The LLM picks by title, in any language. The word search adds one, and is enough without the LLM."""
-        published = {d["id"]: d for d in self._s.library.published(message.bank, today)}
-        chosen = await self._s.writer.choose_documents(message.text, list(published.values()), self._s.journal.cost_of(message_id=message.id))
-        by_words = self._s.library.search(message.bank, " ".join(message.reading.search_words), today)
-        picked = [published[d] for d in chosen if d in published][:3]
-        return picked + [d for d in by_words if d not in picked][: 1 if picked else 4]
+
+async def answer_question(
+    writer: Writer, library: Library, bank: str, question: str, language: str, now: datetime, notices: list[str], cost: Recorder,
+) -> tuple[str, list[str]]:
+    """Give the LLM only the passages that fit best, and more of them only when those don't answer the question."""
+    words = await writer.search_words(question, cost)
+    passages = [str(p) for p in library.search(bank, f"{question} {words}", now.date(), SECOND_LOOK)]
+    from_bank = [f"[NOTICE] Notice from the bank itself: {notice}" for notice in notices]
+    reply, used = "", []
+    for found in (passages[:FIRST_LOOK], passages[FIRST_LOOK:]):
+        reply, used = await writer.answer(language, question, f"{now:%A %d %B %Y, %H:%M}", from_bank + found, cost)
+        if used:
+            break
+    return reply, [d for d in used if d in library.documents or d == "NOTICE"]

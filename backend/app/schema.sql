@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS golden.llm_calls (
     ok            BOOLEAN NOT NULL,
     at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE golden.llm_calls ALTER COLUMN cost_usd DROP NOT NULL, ALTER COLUMN cost_usd DROP DEFAULT;  -- Null when the price of the model is unknown.
 CREATE INDEX IF NOT EXISTS llm_calls_case ON golden.llm_calls (case_id);
 
 -- Rules that a bank changed in one run only. They never touch the library.

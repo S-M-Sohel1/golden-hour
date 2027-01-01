@@ -6,6 +6,7 @@ from datetime import datetime
 from app.city import CityError, OutcomeUnknown
 from app.domain.assessment import Story
 from app.engine.answers import Answers
+from app.engine.guess import says_money_is_stuck
 from app.engine.models import Action, ActionStatus, CallerMessage, Case, CaseState, Intent
 from app.engine.release import ReleaseHandler
 from app.engine.results import add_statement, apply_result
@@ -127,11 +128,15 @@ class Session:
         await self._advance(case)
 
     async def _check_intent(self, message: CallerMessage) -> None:
-        """"Hold this money" and "free my money" are easy to confuse, so the bank's records settle it."""
-        if message.reading.intent != Intent.RELEASE:
+        """"Hold this money", "free my money" and "why can't I use it" are easy to confuse, so the bank's records settle it."""
+        intent = message.reading.intent
+        if intent != Intent.RELEASE and not (intent in (Intent.QUESTION, Intent.OTHER) and says_money_is_stuck(message.text)):
             return
         accounts = [await self.services.ledger.account(name) for name in message.accounts]
         if any(f["status"] in ("ACTIVE", "UNDER_REVIEW") for account in accounts for f in account.freezes):
+            message.reading.intent = Intent.RELEASE
+            return
+        if intent != Intent.RELEASE:
             return
         sent = {m.ref for account in accounts for m in account.movements if m.direction == "OUT"}
         if sent & set(message.reading.transfer_ids) or message.reading.story in (Story.TRICKED, Story.UNAUTHORISED):

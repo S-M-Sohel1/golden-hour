@@ -55,3 +55,8 @@ def test_gives_up_after_two_failures():
 
 def test_reads_json_with_a_line_break_inside_a_string():
     assert parse_json('{"message": "one\ntwo"}') == {"message": "one\ntwo"}
+
+
+def test_an_unknown_price_is_not_guessed():
+    usage = llm_module.measure("test", "a-new-model", {"prompt_tokens": 10}, 0.0, True)
+    assert (usage.input_tokens, usage.cost_usd) == (10, None)
