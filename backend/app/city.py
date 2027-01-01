@@ -12,10 +12,11 @@ REQUESTS_PER_SECOND = 8  # The city allows 10 for each run; stay below it.
 class CityError(Exception):
     """The city refused a request. `code` is its fixed error code."""
 
-    def __init__(self, status: int, code: str, message: str = ""):
+    def __init__(self, status: int, code: str, message: str = "", case_id: str | None = None):
         super().__init__(f"{status} {code}: {message}")
         self.status = status
         self.code = code
+        self.case_id = case_id  # The case that already has the message, for MESSAGE_IN_CASE.
 
 
 class OutcomeUnknown(Exception):
@@ -64,6 +65,11 @@ class CityClient:
         headers = {"Idempotency-Key": idempotency_key}
         return await self._send("POST", run, f"/cases/{case}/actions", json=body, headers=headers)
 
+    async def download(self, url: str) -> bytes:
+        response = await self._http.get(url)
+        response.raise_for_status()
+        return response.content
+
     async def _send(self, method: str, run: str, path: str, repeatable: bool = False, **kwargs: Any) -> dict:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             await self._limiter.wait(run)
@@ -92,4 +98,4 @@ class CityClient:
             body = response.json()
         except ValueError:
             body = {}
-        return CityError(response.status_code, body.get("error", "UNKNOWN"), body.get("message", ""))
+        return CityError(response.status_code, body.get("error", "UNKNOWN"), body.get("message", ""), body.get("case_id"))
