@@ -1,0 +1,8 @@
+[
+  {"bank": "BCB", "basis": "BC-M04", "needs": ["TRACE"], "approval_above": 100000, "one_request_per_account": true},
+  {"bank": "DOEL", "basis": "DW-C11", "needs": ["TRACE"], "max_per_request": 50000},
+  {"bank": "NEON", "basis": "NB-M03", "needs": ["TRACE"], "max_total": 25000},
+  {"bank": "NEON", "basis": "NB-C14", "needs": ["TRACE", "STATEMENT"], "temporary_minutes": 30, "police_report_to_confirm_above": 25000},
+  {"bank": "OHB", "basis": "OH-M05", "needs": ["TRACE", "ACCOUNT_CHECK"], "night_from": "23:30", "night_until": "06:00"},
+  {"bank": "SKY", "basis": "SK-M01", "needs": ["TRACE", "STATEMENT"]}
+]
