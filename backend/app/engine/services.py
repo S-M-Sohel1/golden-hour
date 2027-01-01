@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from app.city import CityClient
+from app.city import CityClient, CityError
 from app.domain.assessment import Lesson
 from app.domain.rules import FreezeRule
 from app.engine.actions import ActionDesk
@@ -51,9 +51,15 @@ class RunServices:
     async def close(self, case: Case, outcome: str, facts: list[str], report: str, evidence: list[str]) -> None:
         """Tell the caller and the bank, and close the case."""
         reading: Reading = case.state.first.reading
-        message = await self.writer.to_caller(reading.language, facts, self.journal.cost_of(case))
+        if case.closing_words is None or case.closing_words[0] != facts:  # Written once, even if closing takes several tries.
+            case.closing_words = facts, await self.writer.to_caller(reading.language, facts, self.journal.cost_of(case))
+        message = case.closing_words[1]
         body = {"outcome": outcome, "message_to_caller": message, "report_to_bank": report, "evidence": evidence}
-        await self.city.post(self.run_id, f"/cases/{case.city_case_id}/close", body)
+        try:
+            await self.city.post(self.run_id, f"/cases/{case.city_case_id}/close", body)
+        except CityError as error:
+            if error.code != "CASE_CLOSED":  # An earlier try worked, although we never got its answer.
+                raise
         case.status, case.outcome = "CLOSED", outcome
         await self.store.close_case(case, message, report, self.clock.now())
         await self.store.save_case(case)

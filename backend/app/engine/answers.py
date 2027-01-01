@@ -32,7 +32,7 @@ class Answers:
         elif intent == Intent.QUESTION:
             reply, documents = await self._from_documents(message)
         else:
-            reply = await self._write(message, [f"In short, the customer wrote: {message.reading.summary}", "It needs nothing from the bank, so answer it warmly in one or two sentences."])
+            reply = await self._write(message, ["Thank you for writing to us."], f"In short, the customer wrote: {message.reading.summary} It needs nothing from the bank, so answer it warmly in one or two sentences.")
         await self.send(message, reply, documents)
 
     async def send(self, message: CallerMessage, reply: str, documents: list[str]) -> None:
@@ -44,21 +44,22 @@ class Answers:
         """What someone who doesn't own the account may be told (CN-02 2.3)."""
         await self.send(message, await self._write(message, REPORT_RECEIVED), ["CN-02"])
 
-    async def _write(self, message: CallerMessage, facts: list[str]) -> str:
-        return await self._s.writer.to_caller(message.reading.language, facts, self._s.journal.cost_of(message_id=message.id))
+    async def _write(self, message: CallerMessage, facts: list[str], note: str = "") -> str:
+        return await self._s.writer.to_caller(message.reading.language, facts, self._s.journal.cost_of(message_id=message.id), note)
 
     async def _about_an_account(self, message: CallerMessage) -> str:
         others = [a for a in message.reading.account_ids if a not in message.accounts]
         if others or not message.reading.about_self:
             await self._check_quietly(message, others)
             return await self._write(message, REPORT_RECEIVED)
-        facts = []
+        facts, payments = [], []
         for name in message.accounts:
             account = await self._s.ledger.account(name)
-            facts.append(f"The balance of the caller's own account {name} is {account.balance:,} Tk, of which {account.frozen:,} Tk is frozen.")
+            facts.append(f"The balance of your account {name} is {account.balance:,} Tk, of which {account.frozen:,} Tk is frozen.")
             last = ", ".join(f"{m.amount:,} Tk {'in' if m.direction == 'IN' else 'out'} on {m.at:%d %b}" for m in account.movements[-3:])
-            facts.append(f"Its last payments: {last}. (Mention these only if the caller asked about payments.)")
-        return await self._write(message, [f"The customer asked: {message.reading.summary} Answer with these numbers:", *facts])
+            payments.append(f"{name}: {last}")
+        note = f"The customer asked: {message.reading.summary} Only if they asked about payments, add the last ones: {'; '.join(payments)}."
+        return await self._write(message, facts, note)
 
     async def _check_quietly(self, message: CallerMessage, accounts: list[str]) -> None:
         """Look for signs of a theft for the bank's sake, and tell the caller nothing about it."""

@@ -16,6 +16,7 @@ TIMEOUT_SECONDS = 20
 # US dollars for a million tokens (input, output), from the provider's price list.
 PRICES = {"claude-haiku-5.5": (0.10, 0.50)}
 PRICE_IF_UNKNOWN = (1.00, 5.00)
+REST_SECONDS = 15  # When the provider is down, go on without it for a while instead of waiting each time.
 
 
 class LlmFailed(Exception):
@@ -44,6 +45,7 @@ class Llm:
             timeout=TIMEOUT_SECONDS,
             transport=transport,
         )
+        self._resting_until = 0.0
 
     async def aclose(self) -> None:
         await self._http.aclose()
@@ -53,6 +55,8 @@ class Llm:
         images: tuple[bytes, ...] = (), max_tokens: int = 700,
     ) -> dict:
         """Ask for one JSON object. Raises LlmFailed when none comes."""
+        if time.monotonic() < self._resting_until:
+            raise LlmFailed(f"{purpose}: the provider is down")
         pictures = [
             {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(image).decode()}}
             for image in images
@@ -60,7 +64,6 @@ class Llm:
         body = {
             "model": model,
             "max_tokens": max_tokens,
-            "temperature": 0,
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system + "\nAnswer with one JSON object and nothing else."},
@@ -70,19 +73,24 @@ class Llm:
         for attempt in range(1, ATTEMPTS + 1):
             started = time.monotonic()
             usage: dict = {}
-            answer = None
+            answer, text = None, ""
             try:
-                response = await self._http.post("/chat/completions", json=body)
+                # The same question at temperature 0 gives the same unreadable answer, so a retry varies it.
+                response = await self._http.post("/chat/completions", json={**body, "temperature": 0 if attempt == 1 else 0.4})
                 response.raise_for_status()
                 data = response.json()
                 usage = data.get("usage") or {}
-                answer = parse_json(data["choices"][0]["message"]["content"])
+                text = data["choices"][0]["message"]["content"] or ""
+                answer = parse_json(text)
             except (httpx.HTTPError, KeyError, IndexError, ValueError) as error:
-                log.warning("LLM %s failed, attempt %s: %s", purpose, attempt, type(error).__name__)
+                log.warning("LLM %s failed, attempt %s: %s %r", purpose, attempt, type(error).__name__, text[:300])
             await record(measure(purpose, model, usage, started, answer is not None))
             if answer is not None:
                 return answer
-            await asyncio.sleep(attempt)
+            if attempt < ATTEMPTS:
+                await asyncio.sleep(attempt)
+        if not text:
+            self._resting_until = time.monotonic() + REST_SECONDS
         raise LlmFailed(purpose)
 
 
@@ -91,7 +99,7 @@ def parse_json(text: str) -> dict:
     found = re.search(r"\{.*\}", text, re.DOTALL)
     if not found:
         raise ValueError("no JSON object in the answer")
-    return json.loads(found.group())
+    return json.loads(found.group(), strict=False)  # Models put real line breaks inside strings.
 
 
 def measure(purpose: str, model: str, usage: dict, started: float, ok: bool) -> LlmUsage:

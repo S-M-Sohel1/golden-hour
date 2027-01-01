@@ -27,12 +27,12 @@ class Writer:
         self._llm = llm
         self._model = model
 
-    async def to_caller(self, language: str, facts: list[str], cost: Recorder) -> str:
-        """Without the LLM the caller still gets the plain facts."""
+    async def to_caller(self, language: str, facts: list[str], cost: Recorder, note: str = "") -> str:
+        """Without the LLM the caller still gets the plain facts. The note is for the LLM only."""
         listed = "\n".join(f"- {fact}" for fact in facts)
         try:
             answer = await self._llm.ask_json(
-                self._model, "write-to-caller", WRITE, f"Write in {LANGUAGES.get(language, LANGUAGES['en'])}.\nFacts:\n{listed}", cost, max_tokens=500,
+                self._model, "write-to-caller", WRITE, f"Write in {LANGUAGES.get(language, LANGUAGES['en'])}.\n{note}\nFacts:\n{listed}", cost, max_tokens=500,
             )
             return answer["message"]
         except (LlmFailed, KeyError):

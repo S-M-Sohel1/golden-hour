@@ -6,7 +6,8 @@ from pydantic import BaseModel, ValidationError
 
 from app.domain.assessment import Assessment, Story
 from app.domain.rules import FreezeRule
-from app.engine.models import CallerMessage, Intent, Reading, Statement
+from app.engine.guess import guess_reading
+from app.engine.models import CallerMessage, Reading, Statement
 from app.llm import Llm, LlmFailed, Recorder
 from app.pdf import PdfContent
 
@@ -83,7 +84,7 @@ class Reader:
         if not files and TRANSFER_ID.fullmatch(text.strip(" .")):
             return _with_ids(Reading(summary=f"Gave the transfer id {text.strip()}"), text)
         reading = await self._read(READ_ANSWER, "read-answer", f"Earlier they said: {before}\nAsked for: {asked}\n<answer>{text}</answer>", files, cost)
-        return _with_ids(reading or Reading(summary=text[:200]), text)
+        return _with_ids(reading or guess_reading(text), text)
 
     async def _read(self, system: str, purpose: str, user: str, files: list[PdfContent], cost: Recorder) -> Reading | None:
         texts = "".join(f"\n<file>{f.text}</file>" for f in files if f.text)
@@ -116,19 +117,6 @@ class Reader:
             return Judgement.model_validate(await self._llm.ask_json(self._strong, "weigh-account", WEIGH, user, cost, max_tokens=200))
         except (LlmFailed, ValidationError):
             return None
-
-
-def guess_reading(text: str, transfer_ref: str | None) -> Reading:
-    """A simple reading for when the LLM is down. A named transfer is almost always a theft report."""
-    words = text.lower()
-    if re.search(r"atke|atka|freez|frozen|unblock|release|আটক|ছেড়ে|ফ্রিজ", words) and not transfer_ref:
-        intent = Intent.RELEASE
-    elif transfer_ref or re.search(r"churi|chole ge|stolen|scam|fraud|hack|চুরি|প্রতারণ|চলে গে", words):
-        intent = Intent.THEFT
-    else:
-        intent = Intent.QUESTION
-    language = "bn" if re.search(r"[\u0980-\u09ff]", text) else "banglish"
-    return Reading(intent=intent, language=language, summary="Read without the LLM: " + text[:150], search_words=words.split())
 
 
 def believable_police_report(claim: Statement | CallerMessage, amounts: set[int], refs: set[str]) -> bool:

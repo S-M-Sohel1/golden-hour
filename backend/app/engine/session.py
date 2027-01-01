@@ -26,6 +26,7 @@ class Session:
         self._choosing_case = asyncio.Lock()
         self._in_work: set[int] = set()
         self._ticker: asyncio.Task | None = None
+        self._moving: set[asyncio.Task] = set()
         self._on = {
             "MESSAGE": self._on_message, "ACTION_RESULT": self._on_action_result, "CALLER_UPDATE": self._on_caller_update,
             "TRANSFER_SEEN": self._on_transfer, "FREEZE_LAPSED": self._on_lapse, "RULE_CHANGE": self._on_rule_change, "RUN_ENDED": self._on_end,
@@ -35,6 +36,7 @@ class Session:
         self._ticker = asyncio.create_task(self._tick())
 
     async def stop(self) -> None:
+        """Cases that are being worked on may finish what they are doing."""
         if self._ticker:
             self._ticker.cancel()
 
@@ -57,15 +59,24 @@ class Session:
         await self.services.store.mark_processed(self.services.run, event["n"])
 
     async def _tick(self) -> None:
+        """Move every case on, each on its own, so that a slow one can't hold up the others."""
         pause = max(SHORTEST_TICK, self.services.clock.seconds_per_minute / TICKS_PER_CITY_MINUTE)
         while True:
             await asyncio.sleep(pause)
             try:
                 store = self.services.store
                 self.services.lessons = {bank: await store.lessons(bank) for bank in ("BCB", "DOEL", "NEON", "OHB", "SKY")}
-                await asyncio.gather(*(self._advance(case) for case in list(self.services.cases.values())))
+                for case in self.services.cases.values():
+                    moving = asyncio.create_task(self._advance(case))
+                    self._moving.add(moving)
+                    moving.add_done_callback(self._moved)
             except Exception:
                 log.exception("tick failed")
+
+    def _moved(self, task: asyncio.Task) -> None:
+        self._moving.discard(task)
+        if not task.cancelled() and task.exception():
+            log.error("a case could not move on", exc_info=task.exception())
 
     async def _advance(self, case: Case) -> None:
         if case.closed or case.lock.locked():

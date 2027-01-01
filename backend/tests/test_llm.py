@@ -51,3 +51,7 @@ def test_gives_up_after_two_failures():
     with pytest.raises(LlmFailed):
         go()
     assert len(used) == 2
+
+
+def test_reads_json_with_a_line_break_inside_a_string():
+    assert parse_json('{"message": "one\ntwo"}') == {"message": "one\ntwo"}

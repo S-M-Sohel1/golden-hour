@@ -175,6 +175,7 @@ class Case:
     outcome: str | None = None
     unsure: list[str] = field(default_factory=list)
     actions: dict[str, Action] = field(default_factory=dict)
+    closing_words: tuple[list[str], str] | None = None  # The facts, and the message made from them.
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     @property
