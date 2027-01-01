@@ -24,11 +24,13 @@ export function MoneyMap({ hops }: { hops: Hop[] }) {
           const to = at.get(flow.to)!;
           const [x1, y1, x2, y2] = [from.x + BOX.width, from.y + BOX.height / 2, to.x, to.y + BOX.height / 2];
           const bend = Math.max(36, (x2 - x1) / 2);
+          // Lines lie apart where they start or end alone, so the amount stands there.
+          const joins = flows.filter((f) => f.to === flow.to).length > 1;
           return (
             <g key={`${flow.from}-${flow.to}`}>
               <title>{flow.hops.map((hop) => `${time(hop.at)}  ${taka(hop.amount)}  ${hop.ref}`).join("\n")}</title>
               <path d={`M${x1} ${y1} C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`} fill="none" stroke="var(--color-rest)" strokeWidth={2 + 8 * (flow.amount / largest)} />
-              <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 + (y1 === y2 ? -11 : 5)} textAnchor="middle" paintOrder="stroke" stroke="white" strokeWidth={6} className="fill-ink text-[13px]">{taka(flow.amount)}</text>
+              <text {...(joins ? { x: x1 + 8, y: y1 - 10 } : { x: x2 - 8, y: y2 - 10, textAnchor: "end" as const })} paintOrder="stroke" stroke="white" strokeWidth={5} className="fill-ink text-[13px]">{taka(flow.amount)}</text>
             </g>
           );
         })}
