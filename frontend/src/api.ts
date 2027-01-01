@@ -20,6 +20,23 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
   return answer as T;
 }
 
+/** Runs what a button does, once at a time, and keeps what went wrong. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setProblem("");
+    try {
+      await action();
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : "No connection to the server. Try again.");
+    }
+    setBusy(false);
+  };
+  return { busy, problem, run };
+}
+
 const REFRESH_EVERY = 2500;
 
 /** Loads data and keeps it fresh while the page is open. */

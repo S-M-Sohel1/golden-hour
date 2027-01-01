@@ -1,23 +1,18 @@
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
+import { api, useAction } from "../api";
 import { Welcome } from "../components/Welcome";
 
 export function SignInPage({ blocked, onSignedIn }: { blocked: string; onSignedIn: () => void }) {
-  const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, problem, run } = useAction();
 
-  const signIn = async (event: FormEvent<HTMLFormElement>) => {
+  const signIn = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setBusy(true);
-    setProblem("");
-    try {
-      await api("/login", "POST", Object.fromEntries(new FormData(event.currentTarget)));
+    const login = Object.fromEntries(new FormData(event.currentTarget));
+    run(async () => {
+      await api("/login", "POST", login);
       onSignedIn();
-    } catch (error) {
-      setProblem((error as Error).message);
-      setBusy(false);
-    }
+    });
   };
 
   return (
@@ -28,7 +23,7 @@ export function SignInPage({ blocked, onSignedIn }: { blocked: string; onSignedI
         {(problem || blocked) && <p role="alert" className="text-bad-ink">{problem || blocked}</p>}
         <button className="button button-main w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
-      <p className="mt-6 text-soft">Does your bank need access? <Link className="text-brand underline" to="/signup">Ask for an account</Link></p>
+      <p className="mt-6 text-soft">Does your bank need access? <Link className="link" to="/signup">Ask for an account</Link></p>
     </Welcome>
   );
 }

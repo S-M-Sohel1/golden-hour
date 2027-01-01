@@ -1,5 +1,7 @@
 export interface User { name: string; role: "ADMIN" | "OFFICER"; bank: string | null }
 
+export const BANKS = [["BCB", "Byte City Bank"], ["DOEL", "Doel Wallet"], ["NEON", "Neon Bank"], ["OHB", "Old Harbour Bank"], ["SKY", "Skyline Bank"]];
+
 export interface Run { id: number; run_id: string; status: string; cases: number }
 
 export interface CaseOverview {

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { api } from "../api";
+import { api, useAction } from "../api";
 import { taka, words } from "../format";
 import { AccountName } from "../pages/CasePage";
 import type { CaseDetails, Suspect } from "../types";
@@ -33,26 +33,25 @@ export function Decisions({ item, canCorrect, onCorrected }: Props) {
 
 function CorrectionForm({ caseId, suspect, onDone }: { caseId: number; suspect: Suspect; onDone: () => void }) {
   const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState("");
+  const { busy, problem, run } = useAction();
   const right = suspect.verdict === "FREEZE" ? "LEAVE" : "FREEZE";
 
-  const send = async (event: FormEvent<HTMLFormElement>) => {
+  const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    try {
-      await api(`/bank/cases/${caseId}/corrections`, "POST", { account: suspect.account, should_be: right, reason: new FormData(event.currentTarget).get("reason") });
+    const reason = new FormData(event.currentTarget).get("reason");
+    run(async () => {
+      await api(`/bank/cases/${caseId}/corrections`, "POST", { account: suspect.account, should_be: right, reason });
       onDone();
-    } catch (error) {
-      setProblem((error as Error).message);
-    }
+    });
   };
 
-  if (!open) return <button className="mt-1 text-sm text-brand underline" onClick={() => setOpen(true)}>This was wrong</button>;
+  if (!open) return <button className="link mt-1 text-sm" onClick={() => setOpen(true)}>This was wrong</button>;
   return (
     <form onSubmit={send} className="mt-2 space-y-2">
       <label className="block text-sm">Why should we {right === "LEAVE" ? "have left this account alone" : "have frozen this account"}?<input className="field mt-1" name="reason" minLength={5} required autoFocus /></label>
       <p className="text-sm text-soft">Later cases with the same signs will take this into account. It doesn't change a case that is closed.</p>
       {problem && <p role="alert" className="text-sm text-bad-ink">{problem}</p>}
-      <button className="button button-main">Save correction</button> <button type="button" className="button" onClick={() => setOpen(false)}>Cancel</button>
+      <button className="button button-main" disabled={busy}>{busy ? "Saving…" : "Save correction"}</button> <button type="button" className="button" onClick={() => setOpen(false)}>Cancel</button>
     </form>
   );
 }

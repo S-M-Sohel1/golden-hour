@@ -29,7 +29,7 @@ export function CasesPage({ user }: { user: User }) {
           <h1 className="text-2xl font-semibold">{user.bank ? `Cases that involve ${user.bank}` : "Cases at every bank"}</h1>
           <p className="text-soft">{taka(sum("stolen"))} reported stolen, {taka(sum("secured"))} frozen, {taka(sum("cashed_out"))} taken out</p>
         </div>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Filter cases">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter cases">
           {Object.keys(FILTERS).map((name) => (
             <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)} className={`button ${filter === name ? "button-main" : ""}`}>{name} {data.filter(FILTERS[name]).length}</button>
           ))}
@@ -48,7 +48,7 @@ export function CasesPage({ user }: { user: User }) {
 function CaseRow({ item, showCost }: { item: CaseOverview; showCost: boolean }) {
   return (
     <li>
-      <Link to={`/cases/${item.id}`} className="grid gap-x-6 gap-y-3 px-4 py-4 hover:bg-page md:grid-cols-[1fr_22rem_10rem]">
+      <Link to={`/cases/${item.id}`} className="grid gap-x-6 gap-y-3 px-4 py-4 transition-colors hover:bg-page md:grid-cols-[1fr_22rem_10rem]">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-x-3">
             <span className="font-semibold">{item.kind === "THEFT" ? "Theft" : "Release request"} {item.city_case_id}</span>

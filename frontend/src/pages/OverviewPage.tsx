@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, useLive } from "../api";
+import { api, useAction, useLive } from "../api";
 import { Waiting } from "../components/Notice";
 import { useRunPath } from "../components/Shell";
 import { Status } from "../components/Status";
@@ -24,39 +23,34 @@ export function OverviewPage() {
 
 function Banks() {
   const { data, error, reload } = useLive<Bank[]>("/admin/banks");
-  const [problem, setProblem] = useState("");
+  const { busy, problem, run } = useAction();
   if (!data) return <Waiting error={error} />;
 
-  const change = async (path: string, status: "APPROVED" | "SUSPENDED") => {
-    try {
-      await api(path, "PUT", { status });
-      setProblem("");
-    } catch (failed) {
-      setProblem((failed as Error).message);
-    }
+  const change = (path: string, status: "APPROVED" | "SUSPENDED") => run(async () => {
+    await api(path, "PUT", { status });
     reload();
-  };
+  });
   return (
     <section className="panel">
       <h2 className="panel-title">Banks</h2>
-      {problem && <p role="alert" className="px-4 pt-3 text-bad-ink">{problem}</p>}
+      {(problem || error) && <p role="alert" className="px-4 pt-3 text-bad-ink">{problem || error?.message}</p>}
       <ul className="divide-y divide-line">
         {data.map((bank) => {
           const [tone, label] = ACCESS[bank.status];
           return (
             <li key={bank.id} className="px-4 py-3">
               <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
-                <span className="w-44 font-medium">{bank.name}</span>
+                <span className="w-full font-medium sm:w-44">{bank.name}</span>
                 <Status tone={tone}>{label}</Status>
                 <span className="ml-auto">
-                  {bank.status === "APPROVED" && <button className="button" onClick={() => change(`/admin/banks/${bank.id}`, "SUSPENDED")}>Suspend</button>}
-                  {bank.status === "SUSPENDED" && <button className="button" onClick={() => change(`/admin/banks/${bank.id}`, "APPROVED")}>Let back in</button>}
+                  {bank.status === "APPROVED" && <button className="button" disabled={busy} onClick={() => change(`/admin/banks/${bank.id}`, "SUSPENDED")}>Suspend</button>}
+                  {bank.status === "SUSPENDED" && <button className="button" disabled={busy} onClick={() => change(`/admin/banks/${bank.id}`, "APPROVED")}>Let back in</button>}
                 </span>
               </div>
               {bank.officers.map((officer) => (
                 <div key={officer.id} className="mt-1 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft">
                   <span>{officer.name}, {officer.email}{officer.status === "SUSPENDED" && " (suspended)"}</span>
-                  {officer.status !== "APPROVED" && <button className="button button-main ml-auto" onClick={() => change(`/admin/officers/${officer.id}`, "APPROVED")}>Approve</button>}
+                  {officer.status !== "APPROVED" && <button className="button button-main ml-auto" disabled={busy} onClick={() => change(`/admin/officers/${officer.id}`, "APPROVED")}>Approve</button>}
                 </div>
               ))}
             </li>
@@ -106,7 +100,7 @@ function Failures() {
             <li key={step.id} className="grid gap-x-4 px-4 py-3 sm:grid-cols-[3.5rem_1fr_auto]">
               <time className="text-soft tabular-nums">{time(step.at)}</time>
               <p><span className="font-medium">{step.title}</span> <span className="text-soft">{step.detail}</span></p>
-              {step.case_id && <Link className="text-brand underline" to={`/cases/${step.case_id}`}>Open case</Link>}
+              {step.case_id && <Link className="link" to={`/cases/${step.case_id}`}>Open case</Link>}
             </li>
           ))}
         </ul>

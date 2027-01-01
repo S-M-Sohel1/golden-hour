@@ -32,9 +32,11 @@ body {
 @layer components {
   .panel { @apply rounded-lg border border-line bg-panel; }
   .panel-title { @apply border-b border-line px-4 py-3 text-base font-semibold; }
-  .button { @apply inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-line bg-panel px-3 text-sm font-medium hover:border-brand hover:text-brand disabled:cursor-default disabled:opacity-50; }
+  .button { @apply inline-flex min-h-9 cursor-pointer transition-colors pointer-coarse:min-h-11 items-center justify-center rounded-md border border-line bg-panel px-3 text-sm font-medium hover:border-brand hover:text-brand disabled:cursor-default disabled:opacity-50; }
   .button-main { @apply border-brand bg-brand text-white hover:bg-ink hover:text-white; }
-  .field { @apply w-full rounded-md border border-line bg-panel px-3 py-2; }
+  .link { @apply cursor-pointer text-brand underline underline-offset-2 hover:text-ink pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center; }
+  /* Phones zoom in on a field with text smaller than 16 px. */
+  .field { @apply w-full rounded-md border border-line bg-panel px-3 py-2 pointer-coarse:min-h-11 pointer-coarse:text-base; }
   .table-head { @apply border-b border-line text-left text-sm text-soft; }
   .table-head th { @apply px-4 py-2 font-medium; }
   .cell { @apply px-4 py-3 align-top; }

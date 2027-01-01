@@ -5,7 +5,8 @@ import { Decisions } from "../components/Decisions";
 import { MoneyBar } from "../components/MoneyBar";
 import { MoneyMap } from "../components/MoneyMap";
 import { Waiting } from "../components/Notice";
-import { CaseStatus, FreezeStatus, isUrgent, Status } from "../components/Status";
+import { FreezeList } from "../components/FreezeList";
+import { CaseStatus, isUrgent, Status } from "../components/Status";
 import { Timeline } from "../components/Timeline";
 import { date, dollars, taka, time, words } from "../format";
 import type { CaseDetails, User } from "../types";
@@ -17,7 +18,7 @@ export function CasePage({ user }: { user: User }) {
 
   return (
     <>
-      <p className="mb-3"><Link className="text-brand underline" to={`/cases?run=${item.run}`}>All cases in this run</Link></p>
+      <p className="mb-3"><Link className="link" to={`/cases?run=${item.run}`}>All cases in this run</Link></p>
       <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-1">
         <h1 className="text-2xl font-semibold">{item.kind === "THEFT" ? "Theft" : "Release request"} {item.city_case_id}{item.stolen > 0 && `, ${taka(item.stolen)}`}</h1>
         <CaseStatus item={item} />
@@ -43,15 +44,7 @@ export function CasePage({ user }: { user: User }) {
           {item.freezes.length > 0 && (
             <section className="panel">
               <h2 className="panel-title">Freezes</h2>
-              <ul className="divide-y divide-line">
-                {item.freezes.map((freeze) => (
-                  <li key={freeze.freeze_id} className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3">
-                    <span>{taka(freeze.amount)} in <AccountName name={freeze.account} /></span>
-                    <FreezeStatus freeze={freeze} />
-                    <span className="w-full text-sm text-soft">{freeze.freeze_id} under {freeze.basis}</span>
-                  </li>
-                ))}
-              </ul>
+              <FreezeList freezes={item.freezes} />
             </section>
           )}
           {item.linked.length > 0 && (
@@ -60,7 +53,7 @@ export function CasePage({ user }: { user: User }) {
               <ul className="divide-y divide-line">
                 {item.linked.map((other, index) => (
                   <li key={index} className="px-4 py-3">
-                    Money from {other.case_id ? <Link className="text-brand underline" to={`/cases/${other.case_id}`}>another theft{other.stolen ? ` of ${taka(other.stolen)}` : ""}</Link> : "a case at other banks"} went through {other.shared_accounts.join(", ")}.
+                    Money from {other.case_id ? <Link className="link" to={`/cases/${other.case_id}`}>another theft{other.stolen ? ` of ${taka(other.stolen)}` : ""}</Link> : "a case at other banks"} went through {other.shared_accounts.join(", ")}.
                   </li>
                 ))}
               </ul>
@@ -110,7 +103,7 @@ function Words({ item }: { item: CaseDetails }) {
             <p className="whitespace-pre-line">{item.message_to_caller}</p>
           </div>
         )}
-        {item.report_to_bank && <button className="text-sm text-brand underline" aria-expanded={report} onClick={() => setReport(!report)}>{report ? "Hide" : "Show"} the report to the banks</button>}
+        {item.report_to_bank && <button className="link text-sm" aria-expanded={report} onClick={() => setReport(!report)}>{report ? "Hide" : "Show"} the report to the banks</button>}
         {report && <p className="text-sm whitespace-pre-line">{item.report_to_bank}</p>}
       </div>
     </section>

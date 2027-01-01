@@ -12,7 +12,7 @@ export function Timeline({ steps }: { steps: Step[] }) {
     <section className="panel">
       <div className="panel-title flex items-center justify-between">
         <h2>Every step, in order</h2>
-        {problems > 0 && <button className="text-sm font-normal text-brand underline" aria-pressed={problemsOnly} onClick={() => setProblemsOnly(!problemsOnly)}>{problemsOnly ? "Show all steps" : `Show ${problems} problem${problems > 1 ? "s" : ""}`}</button>}
+        {problems > 0 && <button className="link text-sm font-normal" aria-pressed={problemsOnly} onClick={() => setProblemsOnly(!problemsOnly)}>{problemsOnly ? "Show all steps" : `Show ${problems} problem${problems > 1 ? "s" : ""}`}</button>}
       </div>
       <ol className="p-4">
         {shown.map((step) => (

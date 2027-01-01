@@ -11,6 +11,7 @@ export function MessagesPage() {
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">Messages from customers</h1>
+      {error && <Waiting error={error} />}
       {data.length === 0 ? <Waiting empty="No customer has written in this run yet." /> : (
         <ul className="panel divide-y divide-line">
           {data.map((message) => (
@@ -21,7 +22,7 @@ export function MessagesPage() {
               </div>
               <div>
                 {message.reply && <><p className="text-sm text-soft">Our answer</p><p>{message.reply}</p></>}
-                {message.case_id && <Link className="text-brand underline" to={`/cases/${message.case_id}`}>Open its case</Link>}
+                {message.case_id && <Link className="link" to={`/cases/${message.case_id}`}>Open its case</Link>}
               </div>
             </li>
           ))}

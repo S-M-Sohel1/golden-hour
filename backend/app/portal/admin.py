@@ -63,11 +63,11 @@ async def case(case_id: int, admin: Admin, pool: Pool, request: Request) -> dict
 
 
 @router.get("/activity")
-async def activity(admin: Admin, pool: Pool, run: int | None = None, failed: bool = False) -> list[dict]:
+async def activity(admin: Admin, pool: Pool, run: int | None = None, failed: bool = False, bank: str | None = None) -> list[dict]:
     rows = await pool.fetch(
         """SELECT s.id, s.case_id, s.message_id, s.at, s.kind, s.title, s.detail, s.failed, c.banks FROM golden.steps s LEFT JOIN golden.cases c ON c.id = s.case_id
-           WHERE s.run = $1 AND (s.failed OR NOT $2) ORDER BY s.id DESC LIMIT 100""",
-        run or await latest_run(pool), failed,
+           WHERE s.run = $1 AND (s.failed OR NOT $2) AND ($3::text IS NULL OR $3 = ANY(c.banks)) ORDER BY s.id DESC LIMIT 100""",
+        run or await latest_run(pool), failed, bank,
     )
     return [dict(row) for row in rows]
 
