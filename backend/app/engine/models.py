@@ -33,8 +33,7 @@ class Reading(BaseModel):
     gives_orders: bool = False
     police_report: bool = False
     summary: str = ""
-    search_en: str = ""
-    search_bn: str = ""
+    search_words: list[str] = Field(default_factory=list)
 
 
 class CallerMessage(BaseModel):
@@ -86,7 +85,7 @@ class FreezeRecord(BaseModel):
     basis: str
     status: str = "ACTIVE"
     refs: list[str] = Field(default_factory=list)
-    expires_at: datetime | None = None
+    renew_at: datetime | None = None
     renewals: int = 0
 
     @property

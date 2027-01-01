@@ -29,6 +29,10 @@ def test_uses_the_number_of_payments():
     assert refs([A], [A, B, C, LATER], None, 2) == ["A", "B"]
 
 
+def test_ignores_a_claim_below_the_named_amount():
+    assert refs([A], [A, B, C, LATER], 10_000, 2) == ["A", "B"]
+
+
 def test_finds_a_transfer_by_amount_when_none_was_named():
     assert refs([], [A, B, C], 22_000, None) == ["B"]
 

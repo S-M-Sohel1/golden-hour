@@ -9,10 +9,10 @@ def at(clock):
     return datetime.fromisoformat(f"2027-01-01T{clock}")
 
 
-def run(ledger, amount=100_000):
+def run(ledger, amount=100_000, frozen=None):
     async def visit(holding):
         return [Movement(ref, at(clock), *rest) for ref, clock, *rest in ledger.get(holding.account, [])]
-    return asyncio.run(trace_money(Holding("a", amount, "T0", at("10:00"), ("victim", "a")), visit))
+    return asyncio.run(trace_money(Holding("a", amount, "T0", at("10:00"), ("victim", "a")), visit, lambda account: (frozen or {}).get(account, 0)))
 
 
 def held(trace):
@@ -35,6 +35,11 @@ def test_follows_a_split_and_counts_cash():
 def test_ignores_everyday_and_earlier_payments():
     trace = run({"a": [("T1", "09:00", "OUT", 90_000, "old"), ("T2", "10:05", "OUT", 900, "bill")]})
     assert held(trace) == {"a": 100_000}
+
+
+def test_frozen_money_has_not_left():
+    trace = run({"a": [("T1", "10:30", "OUT", 12_000, "CASH")]}, frozen={"a": 100_000})
+    assert (held(trace), trace.cashed_out) == ({"a": 100_000}, 0)
 
 
 def test_never_traces_more_than_was_stolen():

@@ -4,7 +4,6 @@ It keeps no plan in memory. Running it again after an event, a minute or a resta
 gives the same next steps, and the action desk makes sure that none is taken twice.
 """
 import asyncio
-from datetime import timedelta
 
 from app.domain.assessment import Context, Story, Verdict, assess
 from app.domain.identify import choose_stolen, unusual_payments
@@ -16,7 +15,6 @@ from app.engine.reader import believable_police_report
 from app.engine.services import CLOSE_ANYWAY, CLOSE_FROM, RunServices
 
 WATCH_MINUTES = 30
-RENEW_BEFORE = timedelta(minutes=9)
 MOST_REQUESTS_PER_ACCOUNT = 6
 STATEMENTS = ("HOW_IT_HAPPENED", "AMOUNT_AND_TIME")
 
@@ -122,12 +120,15 @@ class TheftHandler:
             seen[holding.account] = suspect
             return () if suspect.verdict == Verdict.LEAVE else record.movements
 
+        def held_in(account: str) -> int:
+            return sum(f.amount for f in state.freezes.values() if f.account == account and f.holds_money)
+
         total = Trace()
         for stolen in state.stolen:
             if stolen.receiver == CASH:
                 total.cashed_out += stolen.amount
                 continue
-            trace = await trace_money(Holding(stolen.receiver, stolen.amount, stolen.ref, stolen.at, (stolen.sender, stolen.receiver)), visit)
+            trace = await trace_money(Holding(stolen.receiver, stolen.amount, stolen.ref, stolen.at, (stolen.sender, stolen.receiver)), visit, held_in)
             total.holdings += trace.holdings
             total.hops += trace.hops
             total.cashed_out += trace.cashed_out
@@ -297,7 +298,7 @@ class TheftHandler:
                 })
             if any(a.open for a in tries) or not tries:
                 return
-        if freeze.kind == "TEMPORARY" and freeze.expires_at and freeze.expires_at - self._s.clock.now() <= RENEW_BEFORE:
+        if freeze.kind == "TEMPORARY" and freeze.renew_at and freeze.renew_at <= self._s.clock.now():
             await self._s.desk.ensure(case, f"freeze:renew:{freeze.freeze_id}:{freeze.renewals}", {
                 "type": "REQUEST_FREEZE", "account_id": freeze.account, "amount": freeze.amount, "basis": rule.basis,
                 "evidence": self._evidence(case, rule.needs, freeze.account, freeze.refs),
@@ -359,7 +360,8 @@ class TheftHandler:
         lost = state.total_stolen - secured - temporary
         if lost > 0:
             facts.append(f"{lost:,} Tk could not be stopped; it was taken out or moved before it could be held.")
-        return [*facts, "The banks decide about giving money back. Please make a police report (GD) if you haven't.", "Never share a code or PIN with anyone."]
+        return [*facts, "The bank will contact the customer later about the frozen money." if secured or temporary else "The bank keeps this report on record.",
+                "Please make a police report (GD) if you haven't.", "Never share a code or PIN with anyone."]
 
     def _report(self, case: Case, outcome: str, secured: int, temporary: int) -> str:
         state = case.state

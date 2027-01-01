@@ -39,6 +39,8 @@ class ActionDesk:
                 await self._send(case, action)
             elif action.status == ActionStatus.UNKNOWN:
                 await self._find_out(case, action)
+                if action.status == ActionStatus.DONE:
+                    finished.append(action)
             late = action.status == ActionStatus.STARTED and self._clock.now() > action.ready_at + LATE_BY
             if late and await self._read_result(action):
                 finished.append(action)
@@ -89,18 +91,30 @@ class ActionDesk:
             await self._send(case, action)
 
     async def _bank_never_got_it(self, case: Case, action: Action) -> bool:
-        """Ask the banks which freeze requests they received. False while we don't know, or if they have it."""
-        listing = await self.ensure(case, f"list:{action.purpose}:{self._sends.get(action.id, 0)}", {"type": "LIST_REQUESTS"})
-        if listing.status != ActionStatus.DONE:
-            return listing.status == ActionStatus.FAILED
-        adopted = {(a.result or {}).get("freeze_id") for a in case.with_purpose("freeze:")}
-        for received in listing.result["requests"]:
-            same = (received["account_id"], received["amount"]) == (action.request["account_id"], action.request["amount"])
-            if same and received.get("freeze_id") not in adopted - {None}:
-                if received["status"] != "PENDING":
-                    await self.finish(action, received)
+        """Ask the banks which freeze requests they received, again and again while ours is pending.
+
+        False while we don't know yet, or if the bank has the request.
+        """
+        prefix = f"list:{action.purpose}:{self._sends.get(action.id, 0)}:"
+        listings = case.with_purpose(prefix)
+        if listings and listings[-1].open:
+            return False
+        if listings and listings[-1].status == ActionStatus.DONE:
+            received = self._same_request(case, action, listings[-1].result["requests"])
+            if received is None:
+                return True
+            if received["status"] != "PENDING":
+                await self.finish(action, received)
+                await self._journal.step(case, "RETRY", f"The bank did get the lost request: {describe(action)}", f"Its answer was: {received['status'].lower()}.")
                 return False
-        return True
+        await self.ensure(case, f"{prefix}{len(listings)}", {"type": "LIST_REQUESTS"})
+        return False
+
+    @staticmethod
+    def _same_request(case: Case, action: Action, requests: list[dict]) -> dict | None:
+        adopted = {a.result["freeze_id"] for a in case.with_purpose("freeze:") if a.result and a.result.get("freeze_id")}
+        wanted = action.request["account_id"], action.request["amount"]
+        return next((r for r in requests if (r["account_id"], r["amount"]) == wanted and r.get("freeze_id") not in adopted), None)
 
     async def _read_result(self, action: Action) -> bool:
         found = await self._city.get(self._run_id, f"/actions/{action.city_action_id}")

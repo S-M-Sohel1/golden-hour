@@ -98,8 +98,9 @@ class ReleaseHandler:
         if payment is None or statement is None:
             return await self._refuse(case, account, freeze, "no statement or no matching payment was found")
         regular = statement.reading.regular_income or state.first.reading.regular_income
-        suspect_sender = await self._sender_looks_suspect(payment) or self._is_reported(account.id)
-        decision = assess_release(account, payment, regular, suspect_sender, self._s.clock.now())
+        reported = self._is_reported(account.id)
+        suspect_sender = not reported and await self._sender_looks_suspect(payment)
+        decision = assess_release(account, payment, regular, suspect_sender, reported, self._s.clock.now())
         await self._s.journal.step(
             case, "DECISION", f"{'Release' if decision.release else 'Keep'} the freeze on {account.id}",
             f"Checked the payment of {payment.amount:,} Tk from {payment.other} on {payment.at:%d %b}. {decision.assessment.explain()}. Score {decision.assessment.score}.",

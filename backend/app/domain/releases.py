@@ -25,7 +25,7 @@ def find_frozen_payment(account: AccountRecord, amount: int) -> Movement | None:
     return exact or next((m for m in received if m.amount > amount), None)
 
 
-def assess_release(account: AccountRecord, payment: Movement, says_regular: bool, sender_suspect: bool, now: datetime) -> ReleaseDecision:
+def assess_release(account: AccountRecord, payment: Movement, says_regular: bool, sender_suspect: bool, reported_stolen: bool, now: datetime) -> ReleaseDecision:
     """`says_regular`: the owner describes income that repeats, such as a salary or tuition."""
     found = []
     earlier = account.payments_from(payment.other, payment.at) if payment.other else []
@@ -44,6 +44,8 @@ def assess_release(account: AccountRecord, payment: Movement, says_regular: bool
     usual = account.usual_monthly_income(now)
     if payment.amount > usual * 1.5:
         found.append(Signal("UNUSUAL_VOLUME", -2, f"{payment.amount:,} Tk in one payment, against {usual:,} Tk in a usual month"))
+    if reported_stolen:
+        found.append(Signal("REPORTED_STOLEN", -5, "someone reported this money as stolen, and our own trace led here"))
     if sender_suspect:
         found.append(Signal("SUSPECT_SENDER", -4, "the sender's own account looks like part of a theft"))
     assessment = Assessment(tuple(found))

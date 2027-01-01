@@ -73,7 +73,7 @@ class Answers:
 
     async def _from_documents(self, message: CallerMessage) -> tuple[str, list[str]]:
         now, reading = self._s.clock.now(), message.reading
-        found = self._s.library.search(message.bank, f"{reading.search_en} {reading.search_bn} {reading.summary}", now.date())
+        found = self._s.library.search(message.bank, " ".join([*reading.search_words, reading.summary]), now.date())
         notices = [f"[NOTICE] Notice from the bank itself: {notice}" for notice in await self._s.store.notices(message.bank)]
         reply, used = await self._s.writer.answer(
             reading.language, message.text, f"{now:%A %d %B %Y, %H:%M}", notices + [excerpt(d) for d in found], self._s.journal.cost_of(message_id=message.id),

@@ -22,13 +22,14 @@ def choose_stolen(named: list[Movement], candidates: list[Movement], claimed: in
     """Start from the transfers the caller named, and add others the claim points to.
 
     A caller often names one transfer although several were made, so the claimed total,
-    the number of payments and the timing all help to find the rest.
+    the number of payments and the timing all help to find the rest. A claim below the
+    named amount is a mistake and is ignored.
     """
     others = [m for m in candidates if m not in named]
     missing = (claimed or 0) - sum(m.amount for m in named)
     if claimed and missing > claimed * 0.02:
         return named + _adding_up_to(missing, others, tolerance=claimed * 0.02)
-    if claimed and named:
+    if claimed and named and missing >= -claimed * 0.02:
         return named
     if named and payments and payments > len(named):
         nearest = sorted(others, key=lambda m: abs(m.at - named[0].at))

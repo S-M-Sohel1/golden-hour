@@ -5,6 +5,10 @@ from app.engine.actions import describe
 from app.engine.models import Action, Case, FreezeRecord, Statement
 from app.engine.services import RunServices
 
+# NB-C14 promises 30 minutes, but the bank ended such a freeze after 20. A renewal takes
+# about 6 minutes, so asking after 8 leaves room for a slow bank and one more try.
+RENEW_AFTER = timedelta(minutes=8)
+
 
 async def apply_result(services: RunServices, case: Case, action: Action) -> None:
     handler = HANDLERS.get(action.type)
@@ -18,7 +22,7 @@ async def add_statement(services: RunServices, case: Case, info: str, answer: di
         return
     attachments = answer.get("attachments") or []
     files = await services.files(attachments)
-    reading = await services.reader.read_answer(info, answer.get("text") or "", files, services.journal.cost_of(case))
+    reading = await services.reader.read_answer(info, case.state.first.reading.summary, answer.get("text") or "", files, services.journal.cost_of(case))
     case.state.statements.append(Statement(
         evidence_id=answer["evidence_id"], info=info, text=answer.get("text") or "", files=[a["id"] for a in attachments], reading=reading,
     ))
@@ -45,23 +49,21 @@ async def _freeze_result(services: RunServices, case: Case, action: Action) -> N
     request, result, state = action.request, action.result, case.state
     if result["status"] != "ACCEPTED":
         return await _rejected(services, case, action)
-    rule = services.rule(request["basis"])
     temporary = result.get("kind") == "TEMPORARY"
-    minutes = rule.temporary_minutes if rule and rule.temporary_minutes else 30
-    expires = services.clock.now() + timedelta(minutes=minutes) if temporary else None
+    renew_at = services.clock.now() + RENEW_AFTER if temporary else None
     freeze = state.freezes.get(result["freeze_id"])
     if freeze:
-        freeze.status, freeze.expires_at, freeze.renewals = "ACTIVE", expires, freeze.renewals + 1
+        freeze.status, freeze.renew_at, freeze.renewals = "ACTIVE", renew_at, freeze.renewals + 1
     else:
         freeze = FreezeRecord(
             freeze_id=result["freeze_id"], account=request["account_id"], bank=(await services.ledger.account(request["account_id"])).bank,
             amount=request["amount"], kind=result.get("kind", "PERMANENT"), basis=request["basis"],
-            refs=[e for e in request["evidence"] if e.startswith("TX-")], expires_at=expires,
+            refs=[e for e in request["evidence"] if e.startswith("TX-")], renew_at=renew_at,
         )
         state.freezes[freeze.freeze_id] = freeze
     services.ledger.forget(freeze.account)
     title = f"{'Renewed the' if result.get('renewed') else 'Froze'} {freeze.amount:,} Tk {'freeze ' if result.get('renewed') else ''}in {freeze.account}"
-    detail = f"Temporary, until {expires:%H:%M} unless it is confirmed." if temporary else "Permanent."
+    detail = "Temporary. The system renews it until it can be confirmed." if temporary else "Permanent."
     await services.journal.step(case, "FREEZE", title, detail, documents=[freeze.basis], evidence=request["evidence"])
 
 
@@ -89,7 +91,7 @@ async def _confirm_result(services: RunServices, case: Case, action: Action) -> 
     if action.result["status"] != "ACCEPTED":
         return await _rejected(services, case, action)
     if freeze:
-        freeze.kind, freeze.status, freeze.basis, freeze.expires_at = "PERMANENT", "ACTIVE", action.request["basis"], None
+        freeze.kind, freeze.status, freeze.basis, freeze.renew_at = "PERMANENT", "ACTIVE", action.request["basis"], None
         await services.journal.step(
             case, "FREEZE", f"Confirmed the freeze of {freeze.amount:,} Tk in {freeze.account}", "It is permanent now.",
             documents=[freeze.basis], evidence=action.request["evidence"],

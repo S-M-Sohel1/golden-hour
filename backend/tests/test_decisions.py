@@ -66,11 +66,16 @@ def test_officer_correction_changes_a_similar_decision():
 
 def release(record, amount, **more):
     payment = find_frozen_payment(record, amount)
-    return assess_release(record, payment, **{"says_regular": True, "sender_suspect": False, "now": NOW, **more}).release
+    return assess_release(record, payment, **{"says_regular": True, "sender_suspect": False, "reported_stolen": False, "now": NOW, **more}).release
 
 
 def test_tuition_from_a_regular_payer_is_released():
     assert release(account(usual=20_000, movements=[*monthly("parent", 8_000), paid(8_000, sender="parent")]), 8_000)
+
+
+def test_reported_money_is_never_released():
+    record = account(usual=20_000, movements=[*monthly("parent", 8_000), paid(8_000, sender="parent")])
+    assert not release(record, 8_000, reported_stolen=True)
 
 
 def test_salary_from_someone_who_never_paid_before_stays_frozen():

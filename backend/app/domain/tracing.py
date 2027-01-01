@@ -52,18 +52,21 @@ def smallest_to_follow(amount: int) -> int:
     return int(min(max(EVERYDAY_AMOUNT, amount * 0.03), amount * 0.5))
 
 
-async def trace_money(start: Holding, visit: Visit) -> Trace:
+async def trace_money(start: Holding, visit: Visit, frozen: Callable[[str], int] = lambda account: 0) -> Trace:
+    """`frozen`: how much of the stolen money is already held in an account, and so can't have left."""
     trace = Trace(hops=[Hop(start.ref, start.at, start.sender, start.account, start.amount)])
     smallest = smallest_to_follow(start.amount)
     pending = [start]
     while pending:
         here = pending.pop(0)
         left = here.amount
+        can_leave = max(0, here.amount - frozen(here.account))
         for move in sorted(await visit(here), key=lambda m: m.at):
-            if move.direction != "OUT" or move.at < here.at or move.amount < smallest or not left:
+            if move.direction != "OUT" or move.at < here.at or move.amount < smallest or not can_leave:
                 continue
-            taken = min(left, move.amount)
+            taken = min(can_leave, move.amount)
             left -= taken
+            can_leave -= taken
             target = move.other or f"{move.other_bank} (hidden)"
             trace.hops.append(Hop(move.ref, move.at, here.account, target, taken))
             if move.other == CASH:
