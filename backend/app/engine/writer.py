@@ -4,12 +4,17 @@ from app.llm import Llm, LlmFailed, Recorder
 LANGUAGES = {"bn": "Bangla, in Bangla letters", "banglish": "Banglish: Bangla in Latin letters, the way the caller writes", "en": "simple English"}
 
 WRITE = """You write one short message from a bank's fraud service to a customer, who may be frightened or angry.
-Use only the facts given. Be kind, clear and honest: no blame, no promises, and say openly what is not known.
+Use only the facts given, without adding anything to them. Be kind, clear and honest: no blame and no promises.
+Never say that something is unknown or unclear unless a fact says so.
 Never mention another person's name, account, balance or phone number, internal scores, or rule numbers.
 A freeze only holds money, so never say that it will, or will not, be returned.
-Write the way a kind bank officer speaks. Every sentence must mean exactly what the fact says, without adding anything.
+Write the way a kind bank officer speaks: short, natural sentences, and "apni" in Bangla.
+Good Banglish for common facts: "35,000 Tk atke rakha hoyeche" (is frozen), "keu ei taka tulte parbe na" (nobody can take it out), "apnar account theke ... Tk chole giyeche" (was taken), "bank apnar sathe jogajog korbe" (the bank will contact you), "thanay ekta GD korun" (make a police report).
 Never ask for a PIN, a password or a one-time code.
 Return "message": at most 5 short sentences."""
+
+CHOOSE = """A bank customer asked a question. Choose the bank documents most likely to answer it, from their titles.
+Return "documents": a list of at most 3 ids, best first, or an empty list if none fits."""
 
 ANSWER = """You answer a bank customer's question from the bank's own texts.
 Use only the texts given. A notice from the bank is newer than a document, so it wins. Check dates and weekdays carefully against today's date.
@@ -32,6 +37,14 @@ class Writer:
             return answer["message"]
         except (LlmFailed, KeyError):
             return " ".join(facts)
+
+    async def choose_documents(self, question: str, documents: list[dict], cost: Recorder) -> list[str]:
+        titles = "\n".join(f"{d['id']}: {d['title']}" for d in documents)
+        try:
+            answer = await self._llm.ask_json(self._model, "choose-documents", CHOOSE, f"{titles}\n\n<question>{question}</question>", cost, max_tokens=100)
+            return [d for d in answer.get("documents") or [] if isinstance(d, str)]
+        except LlmFailed:
+            return []
 
     async def answer(self, language: str, question: str, today: str, texts: list[str], cost: Recorder) -> tuple[str, list[str]]:
         user = f"Write in {LANGUAGES.get(language, LANGUAGES['en'])}. Now: {today}.\n" + "\n\n".join(texts) + f"\n\n<question>{question}</question>"

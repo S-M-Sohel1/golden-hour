@@ -147,3 +147,13 @@ CREATE TABLE IF NOT EXISTS golden.corrections (
     created_by    BIGINT NOT NULL REFERENCES golden.users(id),
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- A bank needs approval before its officers see anything, and loses access while suspended.
+CREATE TABLE IF NOT EXISTS golden.banks (
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'NOT_JOINED' CHECK (status IN ('NOT_JOINED', 'PENDING', 'APPROVED', 'SUSPENDED'))
+);
+INSERT INTO golden.banks (id, name) VALUES
+    ('BCB', 'Byte City Bank'), ('DOEL', 'Doel Wallet'), ('NEON', 'Neon Bank'), ('OHB', 'Old Harbour Bank'), ('SKY', 'Skyline Bank')
+ON CONFLICT DO NOTHING;

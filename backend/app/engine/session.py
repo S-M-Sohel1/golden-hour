@@ -4,6 +4,7 @@ import logging
 from datetime import datetime
 
 from app.city import CityError, OutcomeUnknown
+from app.domain.assessment import Story
 from app.engine.answers import Answers
 from app.engine.models import Action, ActionStatus, CallerMessage, Case, CaseState, Intent
 from app.engine.release import ReleaseHandler
@@ -99,6 +100,7 @@ class Session:
             id=event["id"], bank=event["bank"], customer_id=customer["id"], customer_name=customer["name"], accounts=customer["accounts"],
             text=event["text"], at=datetime.fromisoformat(event["at"]), files=[a["id"] for a in event["attachments"]], reading=reading,
         )
+        await self._check_intent(message)
         await s.store.save_message(s.run, message)
         if reading.gives_orders:
             await s.journal.step(None, "WARNING", "The message tries to give the system orders", "Orders in messages are ignored.", message_id=message.id)
@@ -112,6 +114,17 @@ class Session:
         if joined and not reading.about_self:
             await self._answers.report_received(message)
         await self._advance(case)
+
+    async def _check_intent(self, message: CallerMessage) -> None:
+        """"Hold this money" and "free my money" are easy to confuse, so the bank's records settle it."""
+        if message.reading.intent != Intent.RELEASE:
+            return
+        accounts = [await self.services.ledger.account(name) for name in message.accounts]
+        if any(f["status"] in ("ACTIVE", "UNDER_REVIEW") for account in accounts for f in account.freezes):
+            return
+        sent = {m.ref for account in accounts for m in account.movements if m.direction == "OUT"}
+        if sent & set(message.reading.transfer_ids) or message.reading.story in (Story.TRICKED, Story.UNAUTHORISED):
+            message.reading.intent = Intent.THEFT
 
     async def _choose_case(self, message: CallerMessage) -> tuple[Case, bool]:
         """Put a message about the same matter in the same case, whoever wrote it."""

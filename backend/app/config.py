@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     llm_model_strong: str
     database_url: str
     session_secret: str
+    # Logins made at the first start. Leave empty to make none.
+    admin_email: str = "admin@goldenhour.app"
+    admin_password: str = ""
+    demo_bank_password: str = ""
 
 
 @lru_cache

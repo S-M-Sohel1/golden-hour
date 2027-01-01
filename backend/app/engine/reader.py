@@ -31,11 +31,12 @@ READING_FIELDS = """
 
 READ_MESSAGE = f"""{CLAIMS}
 Return these fields:
-"intent": THEFT (money was stolen, also from a relative), RELEASE (they want frozen or stuck money back), ACCOUNT_INFO (asks for a balance, payments or the owner of an account), COURT_ORDER (wants an account held or freed because of a court or an official letter), QUESTION (an ordinary question about services, hours, offers or fees) or OTHER (thanks, greetings, spam).
+"intent": THEFT (money was stolen, also from a relative, or they paid because of a lie, or they want a payment that they sent to be stopped or held), RELEASE (their own account or money is frozen or stuck, and they want it freed), ACCOUNT_INFO (asks for a balance, payments or the owner of an account), COURT_ORDER (wants an account held or freed because of a court or an official letter), QUESTION (an ordinary question about services, hours, offers or fees) or OTHER (thanks, greetings, spam).
 "language": "bn" for Bangla letters, "banglish" or "en".
 "about_self": false if the money or account belongs to someone else, such as a parent or spouse.
 "owner_name": that other person's name in Latin letters, or null.
 {READING_FIELDS}
+"atkan" and "atkay den" ask you to hold money, so THEFT. "atke ache", "atke rakhsen" and "charen" are about money already held, so RELEASE.
 "search_words": a list of up to 12 words to look up in bank documents, each in English and again in Bangla."""
 
 READ_ANSWER = f"""{CLAIMS}

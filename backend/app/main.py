@@ -8,6 +8,7 @@ from app.config import get_settings
 from app.db import connect
 from app.engine.engine import Engine
 from app.library import Library
+from app.portal import admin, auth, bank
 from app.privacy import configure_logging
 from app.store import Store
 
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI):
     configure_logging()
     settings = get_settings()
     app.state.pool = await connect(settings.database_url)
+    await auth.create_first_logins(app.state.pool)
     app.state.library = Library.load()
     app.state.engine = Engine(settings, Store(app.state.pool), app.state.library)
     app.state.engine.start()
@@ -26,6 +28,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Golden Hour", lifespan=lifespan)
+for portal in (auth, admin, bank):
+    app.include_router(portal.router)
 
 
 @app.get("/health")

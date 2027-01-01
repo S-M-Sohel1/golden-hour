@@ -1,4 +1,6 @@
 """Answers messages that need no case."""
+from datetime import date
+
 from app.city import CityError
 from app.domain.identify import unusual_payments
 from app.engine.models import CallerMessage, Intent
@@ -30,7 +32,7 @@ class Answers:
         elif intent == Intent.QUESTION:
             reply, documents = await self._from_documents(message)
         else:
-            reply = await self._write(message, ["Thank you for writing.", "Your bank is here if you need anything."])
+            reply = await self._write(message, [f"In short, the customer wrote: {message.reading.summary}", "It needs nothing from the bank, so answer it warmly in one or two sentences."])
         await self.send(message, reply, documents)
 
     async def send(self, message: CallerMessage, reply: str, documents: list[str]) -> None:
@@ -56,7 +58,7 @@ class Answers:
             facts.append(f"The balance of the caller's own account {name} is {account.balance:,} Tk, of which {account.frozen:,} Tk is frozen.")
             last = ", ".join(f"{m.amount:,} Tk {'in' if m.direction == 'IN' else 'out'} on {m.at:%d %b}" for m in account.movements[-3:])
             facts.append(f"Its last payments: {last}. (Mention these only if the caller asked about payments.)")
-        return await self._write(message, [f"The caller asked: {message.reading.summary}", *facts])
+        return await self._write(message, [f"The customer asked: {message.reading.summary} Answer with these numbers:", *facts])
 
     async def _check_quietly(self, message: CallerMessage, accounts: list[str]) -> None:
         """Look for signs of a theft for the bank's sake, and tell the caller nothing about it."""
@@ -73,9 +75,17 @@ class Answers:
 
     async def _from_documents(self, message: CallerMessage) -> tuple[str, list[str]]:
         now, reading = self._s.clock.now(), message.reading
-        found = self._s.library.search(message.bank, " ".join([*reading.search_words, reading.summary]), now.date())
+        found = await self._find_documents(message, now.date())
         notices = [f"[NOTICE] Notice from the bank itself: {notice}" for notice in await self._s.store.notices(message.bank)]
         reply, used = await self._s.writer.answer(
             reading.language, message.text, f"{now:%A %d %B %Y, %H:%M}", notices + [excerpt(d) for d in found], self._s.journal.cost_of(message_id=message.id),
         )
         return reply, [d for d in used if d in self._s.library.documents or d == "NOTICE"]
+
+    async def _find_documents(self, message: CallerMessage, today: date) -> list[dict]:
+        """The LLM picks by title, in any language. The word search adds one, and is enough without the LLM."""
+        published = {d["id"]: d for d in self._s.library.published(message.bank, today)}
+        chosen = await self._s.writer.choose_documents(message.text, list(published.values()), self._s.journal.cost_of(message_id=message.id))
+        by_words = self._s.library.search(message.bank, " ".join(message.reading.search_words), today)
+        picked = [published[d] for d in chosen if d in published][:3]
+        return picked + [d for d in by_words if d not in picked][: 1 if picked else 4]
